@@ -1,15 +1,19 @@
 #include <avr/power.h>
 
-// The Nano has a 16 MHz crystal. Divide it by two before the Arduino runtime
-// initializes so timers, serial, and FastLED all operate at the 8 MHz
-// frequency supplied to the compiler by upload.sh/Makefile.
+// Default to dividing the Nano's 16 MHz crystal by two. The ATmega328PB USBasp
+// build selects clock_div_1 for its internal 8 MHz oscillator. Set the clock
+// before Arduino initializes so timers, serial, and FastLED agree with F_CPU.
 #if F_CPU != 8000000L
 #error "Phyrdle must be compiled with F_CPU=8000000L"
 #endif
 
+#ifndef PHYRDLE_CLOCK_PRESCALER
+#define PHYRDLE_CLOCK_PRESCALER clock_div_2
+#endif
+
 void initClockPrescaler() __attribute__((naked, section(".init3"), used));
 void initClockPrescaler() {
-  clock_prescale_set(clock_div_2);
+  clock_prescale_set(PHYRDLE_CLOCK_PRESCALER);
 }
 
 #if defined(PHYRDLE_RESISTOR_DIAGNOSTIC) && PHYRDLE_RESISTOR_DIAGNOSTIC
@@ -22,7 +26,7 @@ void initClockPrescaler() {
 // LED strip selection:
 //   false = 3-pin WS2812B strip on THREE_PIN_LED_DATA_PIN
 //   true  = 4-pin APA102/DotStar-style strip with DI/CI pins below
-#define USE_FOUR_PIN_LED_STRIP true
+#define USE_FOUR_PIN_LED_STRIP false
 #define THREE_PIN_LED_DATA_PIN 2
 #define FOUR_PIN_LED_DATA_PIN 11  // DI
 #define FOUR_PIN_LED_CLOCK_PIN 13 // CI

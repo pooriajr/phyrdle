@@ -3,7 +3,9 @@ set -euo pipefail
 
 SKETCH_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 STATE_FILE="$SKETCH_DIR/.usbasp-profile"
-FQBN="arduino:avr:nano"
+# MiniCore provides the ATmega328PB headers, interrupt vectors, and pin mapping.
+# This target uses the internal 8 MHz oscillator, with no runtime clock divider.
+FQBN="MiniCore:avr:328:variant=modelPB,clock=8MHz_internal,bootloader=no_bootloader,LTO=Os_flto"
 DIAGNOSTIC="${PHYRDLE_UPLOAD_DIAGNOSTIC:-0}"
 EXTRA_FLAGS=""
 BUILD_DIR="$SKETCH_DIR/build/upload-usbasp"
@@ -50,7 +52,7 @@ usage() {
   printf 'Profiles discovered in profiles/:\n'
   printf '  %s\n' "${profile_names[@]}"
   printf 'Accepts a listed name, filename, or menu number. --last reuses the remembered profile.\n'
-  printf 'Compiles at 8 MHz, uploads via USBasp, verifies, then remembers the selection.\n'
+  printf 'Compiles for ATmega328PB at 8 MHz using MiniCore, uploads via USBasp at a slow ISP clock, and verifies.\n'
 }
 
 find_profile() {
@@ -72,6 +74,10 @@ esac
 if [[ "$NO_COMPILE" == 1 ]]; then
   if [[ ! -f "$BUILD_DIR/arduino_sketch.ino.hex" || ! -f "$BUILD_DIR/profile" ]]; then
     printf 'No saved build for this mode. Run once without --no-compile first.\n' >&2
+    exit 1
+  fi
+  if [[ ! -f "$BUILD_DIR/fqbn" || "$(cat "$BUILD_DIR/fqbn")" != "$FQBN" ]]; then
+    printf 'Saved build does not match the ATmega328PB target. Run without --no-compile to rebuild.\n' >&2
     exit 1
   fi
   compiled_profile="$(cat "$BUILD_DIR/profile")"
@@ -121,20 +127,44 @@ if [[ "$NO_COMPILE" == 1 ]]; then
   fi
   printf 'Using last compiled build: %s\n' "$choice"
 else
+  # Select FastLED explicitly instead of depending on automatic library discovery.
+  arduino_user_dir="$(arduino-cli config get directories.user)"
+  fastled_dir=""
+  for candidate in "$arduino_user_dir/libraries/FastLED" \
+    "$HOME/Documents/Arduino/libraries/FastLED" "$HOME/Arduino/libraries/FastLED"; do
+    if [[ -f "$candidate/src/FastLED.h" ]]; then
+      fastled_dir="$candidate"
+      break
+    fi
+  done
+  if [[ -z "$fastled_dir" ]]; then
+    printf 'FastLED was not found. Arduino sketchbook: %s\n' "$arduino_user_dir" >&2
+    printf 'Install it with: arduino-cli lib install FastLED@3.10.2\n' >&2
+    printf 'If already installed on macOS, check that your terminal can access the Arduino folder in Documents.\n' >&2
+    exit 1
+  fi
+  if ! head -c 1 "$fastled_dir/src/FastLED.h" >/dev/null; then
+    printf 'Cannot read FastLED at %s. Check folder permissions and terminal access to Documents.\n' "$fastled_dir" >&2
+    exit 1
+  fi
+  printf 'FastLED library: %s\n' "$fastled_dir"
   mkdir -p "$SKETCH_DIR/build"
   TEMP_BUILD="$(mktemp -d "$SKETCH_DIR/build/usbasp.XXXXXX")"
   trap 'rm -rf -- "$TEMP_BUILD"' EXIT
   printf 'Compiling %s for %s at 8 MHz...\n' "$choice" "$FQBN"
   arduino-cli compile --fqbn "$FQBN" \
+    --library "$fastled_dir" \
     --build-property build.f_cpu=8000000L \
-    --build-property "build.extra_flags=-DPHYRDLE_PROFILE_FILE=profiles/$profile_file$EXTRA_FLAGS" \
+    --build-property "build.extra_flags=-DPHYRDLE_CLOCK_PRESCALER=clock_div_1 -DPHYRDLE_PROFILE_FILE=profiles/$profile_file$EXTRA_FLAGS" \
     --build-path "$TEMP_BUILD" "$SKETCH_DIR"
   printf '%s\n' "$choice" > "$TEMP_BUILD/profile"
+  printf '%s\n' "$FQBN" > "$TEMP_BUILD/fqbn"
   rm -rf -- "$BUILD_DIR"
   mv -- "$TEMP_BUILD" "$BUILD_DIR"
 fi
 printf 'Uploading %s via USBasp and verifying...\n' "$choice"
 arduino-cli upload --fqbn "$FQBN" --programmer usbasp \
+  --upload-property 'program.extra_params=-Pusb -B 10' \
   --input-dir "$BUILD_DIR" --verify "$SKETCH_DIR"
 printf '%s\n' "$choice" > "$STATE_FILE"
 printf 'Upload verified. Remembered profile: %s\n' "$choice"

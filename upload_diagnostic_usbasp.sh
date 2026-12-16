@@ -2,7 +2,7 @@
 set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
-  printf 'Resistor diagnostic uploader (USBasp, Nano 8 MHz)\n'
+  printf 'Resistor diagnostic uploader (USBasp, ATmega328PB 8 MHz)\n'
   printf 'Usage: ./upload_diagnostic_usbasp.sh [PROFILE | --last | --list] [--no-compile]\n'
   printf '%s\n' '--no-compile uploads the last compiled diagnostic build without prompting.'
   printf 'Profiles are discovered automatically from profiles/*.h; use --list to see them.\n'
