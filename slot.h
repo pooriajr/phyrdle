@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include "adc_average.h"
+#include "stable_letter.h"
 #include "letter_identify.h"  // Include the letter identification header
 
 // Slot states
@@ -23,6 +24,7 @@ class Slot {
     slotState state;
     String letter;
     AdcAverage adcAverage;
+    StableLetter stableLetter;
     int rawValue = 0;
     int signalValue; // Store the current analog signal value
     
@@ -38,6 +40,7 @@ class Slot {
       signalValue = 0;
       rawValue = 0;
       adcAverage.reset();
+      stableLetter = StableLetter();
     }
     
     // Method to read analog signal and identify letter
@@ -46,7 +49,10 @@ class Slot {
       (void)analogRead(pin);
       rawValue = analogRead(pin);
       signalValue = adcAverage.update(rawValue, millis(), EMPTY_SLOT_MAX_ADC);
-      letter = identify(signalValue);
+      const String reading = identify(signalValue);
+      const char accepted = stableLetter.update(reading.length() ? reading[0] : 0);
+      if (accepted) letter = accepted;
+      else letter = "";
       state = letter.length() > 0 ? FULL : EMPTY;
     }
 };

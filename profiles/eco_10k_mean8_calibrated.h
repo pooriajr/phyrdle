@@ -8,10 +8,10 @@
 // Applies only to the measured tiles/slots/conditions; validate before normal use.
 // Minimum observed extra clearance: 1 counts; requested reserve: 3.
 const char HARDWARE_PROFILE_NAME[] = "eco_10k_mean8_calibrated";
-const uint16_t EMPTY_SLOT_MAX_ADC = 0;
+const uint16_t EMPTY_SLOT_MAX_ADC = 8;
 
 const LetterAdcRange LETTER_ADC_RANGES[] PROGMEM = {
-  {1, 31, 'A'}, // measured 17..17; 25 windows; slots 1
+  {9, 31, 'A'}, // measured 17..17; 25 windows; slots 1
   {32, 69, 'B'}, // measured 46..46; 24 windows; slots 2
   {70, 111, 'C'}, // measured 92..92; 13 windows; slots 3
   {112, 151, 'D'}, // measured 130..131; 11 windows; slots 4
