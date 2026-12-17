@@ -54,6 +54,20 @@ void setupLighting() {
   // Each mode sends its own first frame immediately after setup.
 }
 
+// FastLED applies global brightness when transmitting, so it is part of
+// the frame even when the RGB buffer itself has not changed.
+void showIfChanged() {
+  static CRGB previous[NUM_LEDS];
+  static uint8_t brightness;
+  static bool sent = false;
+  if (sent && brightness == FastLED.getBrightness() &&
+      memcmp(previous, leds, sizeof(leds)) == 0) return;
+  memcpy(previous, leds, sizeof(leds));
+  brightness = FastLED.getBrightness();
+  sent = true;
+  FastLED.show();
+}
+
 // Forward declaration of helper function
 void updateLEDForSlot(int ledIndex, Slot &slot, uint32_t now);
 
@@ -68,7 +82,7 @@ void updateSlotLEDs(Slot slots[], int slotCount) {
   bool valid = slotCount == LightFeedback::SLOT_COUNT;
   bool denied = slotCount == LightFeedback::SLOT_COUNT;
   for (int i = 0; i < min(slotCount, int(LightFeedback::SLOT_COUNT)); ++i) {
-    letters[i] = slots[i].letter.length() ? slots[i].letter[0] : 0;
+    letters[i] = slots[i].letter;
     const slotState state = slots[i].state;
     denied = denied && state == INVALID;
     valid = valid && (state == ABSENT || state == MISPLACED ||
@@ -85,7 +99,7 @@ void updateSlotLEDs(Slot slots[], int slotCount) {
   }
   
   // Update the LED strip
-  FastLED.show();
+  showIfChanged();
 }
 
 // Helper function to update a single LED based on slot state
@@ -142,7 +156,7 @@ void updateRainbowAnimation(uint32_t now, uint32_t winStarted) {
       leds[i] = CRGB(neutral, neutral, neutral);
     }
   }
-  FastLED.show();
+  showIfChanged();
 }
 
 // Light up specific LEDs (first, third, and fifth) - keeping this for testing
@@ -156,20 +170,20 @@ void lightSpecificLEDs() {
   leds[4] = CRGB::Blue;   // Fifth LED (index 4) - Blue
   
   // Update the LED strip
-  FastLED.show();
+  showIfChanged();
 }
 
 // Set all LEDs to a specific color
 void setAllLEDs(CRGB color) {
   fill_solid(leds, NUM_LEDS, color);
-  FastLED.show();
+  showIfChanged();
 }
 
 // Set a specific LED to a color
 void setLED(int index, CRGB color) {
   if (index >= 0 && index < NUM_LEDS) {
     leds[index] = color;
-    FastLED.show();
+    showIfChanged();
   }
 }
 

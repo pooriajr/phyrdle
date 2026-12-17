@@ -14,7 +14,10 @@ class Dictionary {
   }
 
   bool isValid(const String &word) {
-    if (word.length() != WORD_LENGTH) return false;
+    return word.length() == WORD_LENGTH && isValid(word.c_str());
+  }
+
+  bool isValid(const char *word) {
     char lower[WORD_LENGTH + 1];
     for (int i = 0; i < WORD_LENGTH; ++i) {
       char letter = word[i];
@@ -23,7 +26,7 @@ class Dictionary {
       lower[i] = letter;
     }
     lower[WORD_LENGTH] = '\0';
-    return WordSet::isValidGuess(lower);
+    return !word[WORD_LENGTH] && WordSet::isValidGuess(lower);
   }
 
   // Preserve the game's uppercase target-word API.

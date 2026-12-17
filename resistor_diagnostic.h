@@ -86,7 +86,7 @@ void setup() {
   Serial.println(HARDWARE_PROFILE_NAME);
   setupLighting();
   fill_solid(leds, NUM_LEDS, CRGB::Blue);
-  FastLED.show();
+  showIfChanged();
 }
 
 void loop() {
@@ -115,7 +115,7 @@ void loop() {
     diagLastLed = now;
     for (uint8_t slot = 0; slot < 5; ++slot)
       leds[slot] = diagnosticColor(diagReadings[slot], diagCount);
-    FastLED.show();
+    showIfChanged();
   }
   if (now - diagLastLog >= 1000 && diagTxPosition == diagTxLength) {
     diagLastLog = now;

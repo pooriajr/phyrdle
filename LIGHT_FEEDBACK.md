@@ -35,8 +35,15 @@ the actual enclosure in both bright and dim rooms: absent gray must be visibly
 lit and distinct from the quiet neutral baseline. These values are a prototype
 starting point, not a hardware-calibrated brightness specification.
 
-Run `make test-light-feedback` for native timing and interruption checks, and
-`make compile` to build the Nano firmware. A useful physical check is to place
+The game scores a complete guess only when a debounced letter changes. Removing
+a tile clears all result colors. A new round resets the input filters, so tiles
+left on the board are scored against the new target. Animation timing continues
+on every scan. The strip receives a frame only when RGB values or global
+brightness change.
+
+Run `make test` for the full host suite, including input, scoring, LED frame
+counts, calibration and dictionary checks. Use `make test-light-feedback` for
+timing tests alone and `make compile` to build the Nano firmware. A useful physical check is to place
 an incomplete guess, complete an all-absent word, remove a tile during reveal,
 replace one without emptying the whole board, try an invalid word and remove
 a tile during both its pulsing and steady-red phases, and complete a winning guess.

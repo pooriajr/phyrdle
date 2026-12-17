@@ -16,7 +16,7 @@ void printSlotStates(Slot slots[], int slotCount) {
     Serial.print(F(", Mean[8]/classify: "));
     Serial.print(slots[i].signalValue);
     Serial.print(F(", Letter: "));
-    if (slots[i].letter.length() == 0) {
+    if (!slots[i].letter) {
       Serial.print(F("<empty>"));
     } else {
       Serial.print(slots[i].letter);

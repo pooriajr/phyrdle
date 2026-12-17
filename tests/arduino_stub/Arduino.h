@@ -1,5 +1,5 @@
 #pragma once
-// Only the String/RNG surface used by Dictionary. Real AVR compilation is
+// Host substitutes for Arduino hardware and strings. Real AVR compilation is
 // checked separately with arduino-cli and the installed Arduino core.
 #include <cstdlib>
 #include <string>
@@ -15,3 +15,9 @@ class String {
 };
 
 inline long random(long upper) { return std::rand() % upper; }
+
+#include <stdint.h>
+inline int inputs[5] = {};
+inline uint32_t nowMs = 0;
+inline int analogRead(int pin) { return inputs[pin]; }
+inline uint32_t millis() { return nowMs; }

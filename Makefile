@@ -32,3 +32,24 @@ compile:
 
 upload: compile
 	arduino-cli upload --port $(PORT) --fqbn $(FQBN) arduino_sketch.ino
+
+.PHONY: test test-input test-calibration test-gameplay
+test: test-dictionary test-light-feedback test-input test-calibration test-gameplay
+
+test-calibration:
+	python3 tests/test_profile_calibration.py
+
+test-input:
+	@set -e; test_binary=$$(mktemp /tmp/tactle-input.XXXXXX); \
+	trap 'rm -f "$$test_binary"' EXIT; \
+	for source in tests/adc_average_test.cpp tests/stable_letter_test.cpp; do \
+		$(TEST_CXX) -std=c++17 -Wall -Wextra -pedantic "$$source" -o "$$test_binary"; \
+		"$$test_binary"; echo "$$source passed"; \
+	done
+
+test-gameplay:
+	@set -e; test_binary=$$(mktemp /tmp/tactle-gameplay.XXXXXX); \
+	trap 'rm -f "$$test_binary"' EXIT; \
+	$(TEST_CXX) -std=c++17 -Wall -Wextra -pedantic -Itests/arduino_stub \
+		tests/gameplay_test.cpp src/wordset/WordSet.cpp -o "$$test_binary"; \
+	"$$test_binary"; echo "Gameplay tests passed"
