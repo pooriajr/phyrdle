@@ -222,56 +222,18 @@ Slot slot4(A3); // Using analog pin A3
 Slot slot5(A6); // Using analog pin A6
 Slot slots[SLOT_COUNT] = {slot1, slot2, slot3, slot4, slot5};
 
-// Function to test randomization by printing multiple random words
-void testRandomization() {
-  Serial.println("Testing randomization - printing 10 random words:");
-
-  for (int i = 0; i < 10; i++) {
-    // Get a random word
-    String word = dictionary.randomWord();
-
-    // Print the word
-    Serial.print(i + 1);
-    Serial.print(": ");
-    Serial.println(word);
-
-    // Small delay
-    delay(50);
-  }
-
-  Serial.println("Randomization test complete");
-}
-
 void setup() {
-  analogReference(DEFAULT);
-
-  // Initialize serial communication
-  Serial.begin(9600);
-
-  // Wait a moment for the serial connection to establish
-  delay(1000);
-
-  // Initialize timestamp for logging
-  lastLogTimestamp = millis();
-
-  // Print a test message
-  Serial.println("Phyrdle starting up...");
-  Serial.print("Hardware profile: ");
-  Serial.println(HARDWARE_PROFILE_NAME);
-  Serial.println("Serial monitor test - if you can see this, serial "
-                 "communication is working!");
-
-  // Seed once per boot. Later games draw the next word from this sequence.
-  seedRandomOnce();
-
-  // Test randomization
-  testRandomization();
-
-  // Initialize the game with a random word
-  resetGame();
-
-  // Initialize the LED lighting
+  // Show the normal idle frame while the random seed is collected.
   setupLighting();
+  board.light(slots, SLOT_COUNT);
+
+  analogReference(DEFAULT);
+  Serial.begin(9600);
+  Serial.print(F("Hardware profile: "));
+  Serial.println(HARDWARE_PROFILE_NAME);
+
+  seedRandomOnce();
+  resetGame();
 }
 
 void loop() {

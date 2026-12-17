@@ -51,10 +51,7 @@ void setupLighting() {
   FastLED.addLeds<THREE_PIN_LED_TYPE, THREE_PIN_LED_DATA_PIN, THREE_PIN_COLOR_ORDER>(leds, NUM_LEDS).setCorrection(TypicalLEDStrip);
 #endif
   FastLED.setBrightness(NORMAL_BRIGHTNESS);
-  
-  // Clear all LEDs
-  FastLED.clear();
-  FastLED.show();
+  // Each mode sends its own first frame immediately after setup.
 }
 
 // Forward declaration of helper function
