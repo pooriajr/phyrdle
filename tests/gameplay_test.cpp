@@ -21,14 +21,18 @@ int main() {
     assert(updateStartupFade(slots, t));
     for (const auto &pixel : leds) {
       assert(pixel.r == pixel.g && pixel.g == pixel.b);
-      assert(pixel.r >= previousWhite && pixel.r <= previousWhite + 1);
+      const int change = int(pixel.r) - previousWhite;
+      if (t <= STARTUP_PEAK_MS) assert(change >= 0 && change <= 6);
+      else assert(change <= 0 && change >= -4);
+      if (t == STARTUP_PEAK_MS) assert(pixel.r == STARTUP_PEAK_WHITE);
+      if (t >= STARTUP_PEAK_MS) assert(pixel.r >= LightFeedback::NEUTRAL_WHITE);
     }
     previousWhite = leds[0].r;
     if (!t) assert(previousWhite == 0);
   }
   assert(!updateStartupFade(slots, 1000));
   render();
-  assert(leds[0].r == LightFeedback::NEUTRAL_WHITE && leds[0].r == previousWhite + 1);
+  assert(leds[0].r == LightFeedback::NEUTRAL_WHITE && leds[0].r == previousWhite);
   const int idleShows = FastLED.shows;
   render();
   assert(FastLED.shows == idleShows);

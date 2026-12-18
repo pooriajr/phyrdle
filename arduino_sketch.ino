@@ -51,7 +51,6 @@ char targetWord[WORD_LENGTH + 1];
 
 void setup() {
   setupLighting();
-  startupStarted = millis();
   updateStartupFade(slots, 0);
 
   analogReference(DEFAULT);
@@ -69,6 +68,8 @@ void setup() {
 
   seedRandomOnce();
   resetGame();
+  // Start the ramp after seed collection so the first visible frame is dim.
+  startupStarted = millis();
 }
 
 void loop() {

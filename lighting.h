@@ -42,6 +42,8 @@ const uint8_t NORMAL_BRIGHTNESS = 50;
 const uint8_t RAINBOW_BRIGHTNESS = 200;
 const uint16_t RAINBOW_FRAME_MS = 100;
 constexpr uint16_t STARTUP_FADE_MS = 1000;
+constexpr uint16_t STARTUP_PEAK_MS = 350;
+constexpr uint8_t STARTUP_PEAK_WHITE = 220;
 constexpr uint16_t WIN_DURATION_MS = 8000;
 constexpr uint16_t WIN_FADE_MS = 1200;
 constexpr uint16_t WIN_DARK_MS = 500;
@@ -79,7 +81,14 @@ bool updateStartupFade(const Slot (&slots)[NUM_LEDS], uint32_t elapsed) {
   for (const Slot &slot : slots) {
     if (slot.letter) return false;
   }
-  const uint8_t white = elapsed * LightFeedback::NEUTRAL_WHITE / STARTUP_FADE_MS;
+  // Cubic smoothstep in fixed point. Both ramps flatten at the peak.
+  const bool rising = elapsed < STARTUP_PEAK_MS;
+  const uint32_t t = rising ? elapsed * 256 / STARTUP_PEAK_MS
+                            : (STARTUP_FADE_MS - elapsed) * 256 /
+                              (STARTUP_FADE_MS - STARTUP_PEAK_MS);
+  const uint32_t eased = (t * t * (768 - 2 * t) + 32768) >> 16;
+  const uint8_t base = rising ? 0 : LightFeedback::NEUTRAL_WHITE;
+  const uint8_t white = base + (((STARTUP_PEAK_WHITE - base) * eased + 128) >> 8);
   fill_solid(leds, NUM_LEDS, CRGB(white, white, white));
   showIfChanged();
   return true;
