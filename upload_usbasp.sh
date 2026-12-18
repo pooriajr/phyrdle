@@ -9,11 +9,13 @@ FQBN="MiniCore:avr:328:variant=modelPB,clock=8MHz_internal,bootloader=no_bootloa
 DIAGNOSTIC="${PHYRDLE_UPLOAD_DIAGNOSTIC:-0}"
 EXTRA_FLAGS=""
 BUILD_DIR="$SKETCH_DIR/build/upload-usbasp"
+VERIFY=true
 NO_COMPILE=0
 COMPILE_ONLY=0
 args=()
 for arg in "$@"; do
   case "$arg" in
+    --no-verify) VERIFY=false ;;
     --no-compile) NO_COMPILE=1 ;;
     --compile-only) COMPILE_ONLY=1 ;;
     *) args+=("$arg") ;;
@@ -55,14 +57,15 @@ if [[ ${#profile_names[@]} -eq 0 ]]; then
 fi
 
 usage() {
-  printf 'Usage: %s [PROFILE | --last | --list] [--compile-only | --no-compile]\n' "${0##*/}"
+  printf 'Usage: %s [PROFILE | --last | --list] [--compile-only | --no-compile] [--no-verify]\n' "${0##*/}"
+  printf '%s\n' '--no-verify skips readback verification for this upload only.'
   printf '%s\n' '--compile-only saves a build without programming the board.'
   printf '%s\n' '--no-compile reuses the last compiled build for this mode without prompting.'
   printf 'Without arguments, choose a profile; Enter accepts the remembered choice.\n'
   printf 'Profiles discovered in profiles/:\n'
   printf '  %s\n' "${profile_names[@]}"
   printf 'Accepts a listed name, filename, or menu number. --last reuses the remembered profile.\n'
-  printf 'Compiles for ATmega328PB at 8 MHz using MiniCore, verifies via USBasp at -B 5 and retries at -B 10 if needed.\n'
+  printf 'Compiles for ATmega328PB at 8 MHz using MiniCore, uploads via USBasp at -B 0.5, then retries at 1, 5 and 10 if needed.\n'
 }
 
 find_profile() {
@@ -186,28 +189,36 @@ if [[ "$COMPILE_ONLY" == 1 ]]; then
   printf 'Build saved in %s\n' "$BUILD_DIR"
   exit 0
 fi
-upload_verified() {
+TIMEFORMAT='Upload and verification: %3R s'
+upload_status='verified'
+verify_flag=--verify
+if [[ "$VERIFY" == false ]]; then
+  TIMEFORMAT='Upload without verification: %3R s'
+  upload_status='completed without verification'
+  verify_flag=--verify=false
+  printf 'Warning: skipping flash readback verification for this upload.\n' >&2
+fi
+
+upload_firmware() {
   local period="$1"
-  printf 'Uploading %s via USBasp (-B %s) and verifying...\n' "$choice" "$period"
+  printf 'Uploading %s via USBasp (-B %s)...\n' "$choice" "$period"
   time arduino-cli upload --fqbn "$FQBN" --programmer usbasp \
     --upload-property "program.extra_params=-Pusb -B $period" \
-    --input-dir "$BUILD_DIR" --verify "$SKETCH_DIR"
+    --input-dir "$BUILD_DIR" "$verify_flag" "$SKETCH_DIR"
 }
 
-TIMEFORMAT='Upload and verification: %3R s'
-# With CKDIV8 set, the MCU runs at 1 MHz during ISP. Stay below 250 kHz
-# even though the game switches to 8 MHz after reset.
-for period in 5 10; do
-  if upload_verified "$period"; then
+# Try 8 MHz targets first, then slower clocks for factory CKDIV8 boards.
+for period in 0.5 1 5 10; do
+  if upload_firmware "$period"; then
     printf '%s\n' "$choice" > "$STATE_FILE"
-    printf 'Upload verified at -B %s. Remembered profile: %s\n' "$period" "$choice"
+    printf 'Upload %s at -B %s. Remembered profile: %s\n' "$upload_status" "$period" "$choice"
     # Fall back to the terminal bell if macOS audio is unavailable.
     afplay /System/Library/Sounds/Glass.aiff 2>/dev/null || printf '\a'
     exit 0
   else
     status=$?
     # Do not retry an interrupted upload or hide the final failure.
-    if (( status >= 128 || period == 10 )); then exit "$status"; fi
+    if (( status >= 128 )) || [[ "$period" == 10 ]]; then exit "$status"; fi
     printf 'Upload failed at -B %s. Retrying at a slower ISP clock.\n' "$period" >&2
   fi
 done
