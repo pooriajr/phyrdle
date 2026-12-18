@@ -6,6 +6,9 @@
 int main() {
   Slot slots[] = {Slot(0), Slot(1), Slot(2), Slot(3), Slot(4)};
   Dictionary dictionary;
+  const auto first = AnswerCycle::draw();
+  assert(!scoreGuess(slots, "HEART", false));
+  assert(AnswerCycle::draw() == first);
   setupLighting();
   auto render = [&]() { updateSlotLEDs(slots, WORD_LENGTH); };
   auto scan = [&]() {
@@ -79,9 +82,15 @@ int main() {
   showIfChanged();
   assert(FastLED.shows == sent+2);
 
-  for (auto &slot : slots) slot.reset();
+  resetGuess(slots);
+  const auto next = AnswerCycle::draw();
+  assert(AnswerCycle::COUNT == 1 || next != first);
   for (int i=0; i<4; ++i) assert(!scan());
+  assert(AnswerCycle::draw() == next);
   assert(scan());
   assert(!scoreGuess(slots, "REACT", true));
   assert(slots[0].state == MISPLACED);
+  for (int i=0; i<20; ++i) assert(!scan());
+  const auto afterRestart = AnswerCycle::draw();
+  assert(AnswerCycle::COUNT == 1 || afterRestart != next);
 }

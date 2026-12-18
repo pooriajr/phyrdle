@@ -138,19 +138,22 @@ It counts toward the first cycle. Later games draw randomly from unused
 targets, including at the start of each new cycle. If HEART is removed
 from the curated list, the first draw is random too.
 
-Each draw is saved immediately, including a game started by powering on. A restart continues
-the same cycle with a fresh target, even if the previous one went unsolved.
-Starting in DEBUG does not draw a word. When all targets have appeared,
-the next cycle starts with a different word from the last one (unless
-there is only one target).
+A restart keeps the same target until the first valid five-letter guess.
+After that, restarting draws another word even if the guess was wrong.
+Partial words and rejected guesses leave the target unplayed. Starting in
+DEBUG does not draw a word. Winning tiles left in place count as the
+first guess of the next round. When all targets have been
+played, the next cycle starts with a different word from the last one
+(unless there is only one target).
 
 The ATmega328PB stores progress in EEPROM. Bytes 0–3 remain reserved for
 the boot seed. Bytes 4–7 identify the sorted target list, 8–9 hold the
-previous cycle's final index, and byte 10 indicates which bit value means
-used. Starting at byte 11, one bit per target takes 160 bytes for 1,273
-targets. Ordinary draws update one history byte. At the boundary the bit
-meaning flips, avoiding a full erase. The game keeps the target in a
-six-byte uppercase buffer.
+current target index, and byte 10 indicates which bit value means used.
+Starting at byte 11, one bit per target takes 160 bytes for 1,273 targets.
+The first valid guess marks the current target used. Resuming a target
+and making additional guesses leave its history unchanged. At the cycle
+boundary the bit meaning flips, avoiding a full erase. The game keeps
+the target in a six-byte uppercase buffer.
 
 Changing the target list starts a new cycle, even for an equal-size edit.
 Guess-only edits do not change the list identifier. Reflashing with an

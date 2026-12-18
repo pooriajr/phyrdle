@@ -137,7 +137,7 @@ void check_word() {
 
 // Function to reset the game with a new word
 void resetGame() {
-  // Reset game state
+  resetGuess(slots);
   gameWon = false;
   lightFeedback.reset();
 
@@ -147,17 +147,12 @@ void resetGame() {
   // Reset LED brightness back to normal
   FastLED.setBrightness(NORMAL_BRIGHTNESS);
 
-  // Pick a new target word. The RNG is seeded once in setup().
+  // Resume an unplayed target or draw the next one.
   dictionary.randomWord(targetWord);
 
   // Always log the new target word
   Serial.print("New target word: ");
   Serial.println(targetWord);
-
-  // Reset all slots to EMPTY state
-  for (int i = 0; i < SLOT_COUNT; i++) {
-    slots[i].reset();
-  }
 }
 
 #endif // PHYRDLE_RESISTOR_DIAGNOSTIC

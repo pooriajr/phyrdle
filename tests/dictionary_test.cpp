@@ -102,7 +102,6 @@ int main() {
       EEPROM.bytes = saved;
       std::srand(7);
     }
-    unsigned before = EEPROM.writes;
     Dictionary().randomWord(target);
     std::string lower = target;
     for (char &letter : lower) letter += 'a' - 'A';
@@ -110,8 +109,14 @@ int main() {
     check(aset.count(lower) != 0, "random target outside curated pool");
     check(answers.size() == 1 || lower != previous, "immediate repeat at cycle boundary");
     check(cycle.insert(lower).second, "repeated target before exhausting pool");
-    if (pos && pos+1 < answers.size())
-      check(EEPROM.writes == before+1, "ordinary draw should update one EEPROM byte");
+    const unsigned before = EEPROM.writes;
+    char resumed[WORD_LENGTH + 1];
+    Dictionary().randomWord(resumed);
+    check(std::string(resumed) == target, "restart skipped an unplayed target");
+    check(EEPROM.writes == before, "resuming rewrote history");
+    AnswerCycle::markPlayed();
+    AnswerCycle::markPlayed();
+    check(EEPROM.writes == before+1, "only first guess should update one bit");
     if (pos+1 == answers.size()) {
       check(cycle == aset, "cycle did not cover approved answers");
       cycle.clear();
@@ -129,6 +134,7 @@ int main() {
   for (size_t i = 0; i < answers.size(); ++i) {
     const auto index = AnswerCycle::draw();
     if (index < answers.size()) cycle.insert(answers[index]);
+    AnswerCycle::markPlayed();
   }
   check(cycle == aset, "stale list history survived target edits");
   std::printf("0. %zu game draws with EEPROM restarts, full cycles and list changes passed\n", draws);

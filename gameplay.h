@@ -19,8 +19,14 @@ inline bool scanGuess(Slot (&slots)[WORD_LENGTH]) {
   return complete;
 }
 
+// Rescan every tile so a word left in place counts once in the new round.
+inline void resetGuess(Slot (&slots)[WORD_LENGTH]) {
+  for (Slot &slot : slots) slot.reset();
+}
+
 // The physical set has one tile per letter. A match anywhere else is orange.
 inline bool scoreGuess(Slot (&slots)[WORD_LENGTH], const char (&target)[WORD_LENGTH + 1], bool valid) {
+  if (valid) AnswerCycle::markPlayed();
   bool won = valid;
   for (int i = 0; i < WORD_LENGTH; ++i) {
     Slot &slot = slots[i];
