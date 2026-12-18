@@ -40,18 +40,18 @@ once for 1.5 seconds, then resumes the stability display. Remove and reinsert
 to repeat. A red alert interrupts the readout.
 
 Read from slot 1 to slot 5. Each **●** is blue and each **·** is off.
-The blue positions add up to the alphabet number using weights 16, 8, 4, 2, 1.
+The blue positions add up to the alphabet number using weights 1, 2, 4, 8, 16.
 
 ```text
-A  ····●    J  ·●·●·    S  ●··●●
-B  ···●·    K  ·●·●●    T  ●·●··
-C  ···●●    L  ·●●··    U  ●·●·●
-D  ··●··    M  ·●●·●    V  ●·●●·
-E  ··●·●    N  ·●●●·    W  ●·●●●
-F  ··●●·    O  ·●●●●    X  ●●···
-G  ··●●●    P  ●····    Y  ●●··●
-H  ·●···    Q  ●···●    Z  ●●·●·
-I  ·●··●    R  ●··●·
+A  ●····    J  ·●·●·    S  ●●··●
+B  ·●···    K  ●●·●·    T  ··●·●
+C  ●●···    L  ··●●·    U  ●·●·●
+D  ··●··    M  ●·●●·    V  ·●●·●
+E  ●·●··    N  ·●●●·    W  ●●●·●
+F  ·●●··    O  ●●●●·    X  ···●●
+G  ●●●··    P  ····●    Y  ●··●●
+H  ···●·    Q  ●···●    Z  ·●·●●
+I  ●··●·    R  ·●··●
 ```
 
 A single pass tests the specific tile

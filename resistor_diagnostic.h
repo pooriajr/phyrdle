@@ -70,7 +70,7 @@ struct SlotDiagnostic {
 
 SlotDiagnostic diagnostics[SLOT_COUNT];
 // Holding one tile still requests a single, nonblocking letter readout.
-// Blue positions encode its alphabet number (16, 8, 4, 2, 1 left to right).
+// Blue positions encode its alphabet number (1, 2, 4, 8, 16 left to right).
 inline void showHeldLetter() {
   static int8_t held = -1;
   static uint32_t since = 0;
@@ -92,7 +92,7 @@ inline void showHeldLetter() {
   if (held < 0 || elapsed < 2000 || elapsed >= 3500) return;
   const uint8_t number = diagnostics[held].accepted - 'A' + 1;
   for (int i = 0; i < SLOT_COUNT; ++i)
-    leds[i] = (number & (16 >> i)) ? CRGB::Blue : CRGB::Black;
+    leds[i] = (number & (1u << i)) ? CRGB::Blue : CRGB::Black;
 }
 
 inline void scanDiagnostic() {

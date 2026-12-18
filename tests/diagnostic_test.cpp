@@ -108,7 +108,9 @@ int main() {
     inputs[i%5] = (row.minimum + row.maximum) / 2;
     scan(430);
     int number = 0;
-    for (const auto &led : leds) number = number*2 + same(led, CRGB::Blue);
+    constexpr int weights[] = {1, 2, 4, 8, 16};
+    for (int slot=0; slot<SLOT_COUNT; ++slot)
+      if (same(leds[slot], CRGB::Blue)) number += weights[slot];
     assert(number == row.letter - 'A' + 1);
     scan(310);
     assert(same(leds[i%5], CRGB::Green));
