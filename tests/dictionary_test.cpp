@@ -106,6 +106,7 @@ int main() {
     Dictionary().randomWord(target);
     std::string lower = target;
     for (char &letter : lower) letter += 'a' - 'A';
+    if (!i && aset.count("heart")) check(lower == "heart", "first game must be HEART");
     check(aset.count(lower) != 0, "random target outside curated pool");
     check(answers.size() == 1 || lower != previous, "immediate repeat at cycle boundary");
     check(cycle.insert(lower).second, "repeated target before exhausting pool");
@@ -118,6 +119,10 @@ int main() {
     previous = lower;
   }
   check(EEPROM.bytes[0] == 42, "history overwrote RNG seed");
+  EEPROM = FakeEEPROM(); // Reflashing with EEPROM erase re-arms the opener.
+  std::srand(31);
+  Dictionary().randomWord(target);
+  if (aset.count("heart")) check(std::string(target) == "HEART", "reflash must restore HEART");
   // A different list of the same size invalidates the old bit positions.
   EEPROM.put(AnswerCycle::LIST_ID, uint32_t(WORDSET_TARGET_ID ^ 1));
   cycle.clear();

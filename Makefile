@@ -53,7 +53,12 @@ test-gameplay:
 	"$$test_binary"; echo "Gameplay tests passed"
 
 .PHONY: test-diagnostic
-test: test-diagnostic
+test: test-diagnostic test-usbasp
+
+.PHONY: test-usbasp
+test-usbasp:
+	python3 tests/test_usbasp.py
+
 test-diagnostic:
 	@set -e; test_binary=$$(mktemp /tmp/tactle-diagnostic.XXXXXX); \
 	trap 'rm -f "$$test_binary"' EXIT; \

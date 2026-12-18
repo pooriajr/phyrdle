@@ -49,7 +49,10 @@ inline uint16_t draw() {
   uint16_t skip;
   uint16_t last;
   EEPROM.get(LAST_INDEX, last);
-  if (left == COUNT && COUNT > 1 && last < COUNT) {
+  if (id == 0xffffffffUL && WORDSET_OPENING_INDEX < COUNT) {
+    // On erased EEPROM every target is available. Mark HEART like any draw.
+    skip = WORDSET_OPENING_INDEX;
+  } else if (left == COUNT && COUNT > 1 && last < COUNT) {
     // Don't instantly win again if the last winning tiles are still in place.
     skip = random(COUNT - 1);
     if (skip >= last) ++skip;

@@ -6,6 +6,7 @@ if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
   printf 'Usage: ./upload_diagnostic_usbasp.sh [PROFILE | --last | --list] [--compile-only | --no-compile]\n'
   printf '%s\n' '--compile-only saves a build without programming the board.'
   printf '%s\n' '--no-compile uploads the last compiled diagnostic build without prompting.'
+  printf 'Verified USBasp upload at -B 5 with fallback to -B 10.\n'
   printf 'Profiles are discovered automatically from profiles/*.h; use --list to see them.\n'
   printf 'No arguments: profile picker; Enter recalls the last successful diagnostic profile.\n'
   printf 'Red: accepted instability or invalid. Yellow: edge or filtered noise. Green: stable.\n'

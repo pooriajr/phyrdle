@@ -62,7 +62,7 @@ usage() {
   printf 'Profiles discovered in profiles/:\n'
   printf '  %s\n' "${profile_names[@]}"
   printf 'Accepts a listed name, filename, or menu number. --last reuses the remembered profile.\n'
-  printf 'Compiles for ATmega328PB at 8 MHz using MiniCore, uploads via USBasp at a slow ISP clock, and verifies.\n'
+  printf 'Compiles for ATmega328PB at 8 MHz using MiniCore, verifies via USBasp at -B 5 and retries at -B 10 if needed.\n'
 }
 
 find_profile() {
@@ -161,15 +161,22 @@ else
     exit 1
   fi
   printf 'FastLED library: %s\n' "$fastled_dir"
-  mkdir -p "$SKETCH_DIR/build"
+  # Keep dependency files at a stable path. Only publish output from a
+  # successful build, so a compile error cannot corrupt --no-compile.
+  CACHE_DIR="$BUILD_DIR-cache/$choice"
+  mkdir -p "$CACHE_DIR"
   TEMP_BUILD="$(mktemp -d "$SKETCH_DIR/build/usbasp.XXXXXX")"
   trap 'rm -rf -- "$TEMP_BUILD"' EXIT
   printf 'Compiling %s for %s at 8 MHz...\n' "$choice" "$FQBN"
-  arduino-cli compile --fqbn "$FQBN" \
+  TIMEFORMAT='Compile: %3R s'
+  time arduino-cli compile --fqbn "$FQBN" \
     --library "$fastled_dir" \
     --build-property build.f_cpu=8000000L \
     --build-property "build.extra_flags=-DPHYRDLE_PROFILE_FILE=profiles/$profile_file$EXTRA_FLAGS" \
-    --build-path "$TEMP_BUILD" "$SKETCH_DIR"
+    --build-path "$CACHE_DIR" "$SKETCH_DIR"
+  # MiniCore's export hook also writes a listing in the source directory.
+  # Stage only the files needed by the programmer from the completed build.
+  cp "$CACHE_DIR/arduino_sketch.ino.hex" "$CACHE_DIR/arduino_sketch.ino.eep" "$TEMP_BUILD/"
   printf '%s\n' "$choice" > "$TEMP_BUILD/profile"
   printf '%s\n' "$FQBN" > "$TEMP_BUILD/fqbn"
   rm -rf -- "$BUILD_DIR"
@@ -179,9 +186,28 @@ if [[ "$COMPILE_ONLY" == 1 ]]; then
   printf 'Build saved in %s\n' "$BUILD_DIR"
   exit 0
 fi
-printf 'Uploading %s via USBasp and verifying...\n' "$choice"
-arduino-cli upload --fqbn "$FQBN" --programmer usbasp \
-  --upload-property 'program.extra_params=-Pusb -B 10' \
-  --input-dir "$BUILD_DIR" --verify "$SKETCH_DIR"
-printf '%s\n' "$choice" > "$STATE_FILE"
-printf 'Upload verified. Remembered profile: %s\n' "$choice"
+upload_verified() {
+  local period="$1"
+  printf 'Uploading %s via USBasp (-B %s) and verifying...\n' "$choice" "$period"
+  time arduino-cli upload --fqbn "$FQBN" --programmer usbasp \
+    --upload-property "program.extra_params=-Pusb -B $period" \
+    --input-dir "$BUILD_DIR" --verify "$SKETCH_DIR"
+}
+
+TIMEFORMAT='Upload and verification: %3R s'
+# With CKDIV8 set, the MCU runs at 1 MHz during ISP. Stay below 250 kHz
+# even though the game switches to 8 MHz after reset.
+for period in 5 10; do
+  if upload_verified "$period"; then
+    printf '%s\n' "$choice" > "$STATE_FILE"
+    printf 'Upload verified at -B %s. Remembered profile: %s\n' "$period" "$choice"
+    # Fall back to the terminal bell if macOS audio is unavailable.
+    afplay /System/Library/Sounds/Glass.aiff 2>/dev/null || printf '\a'
+    exit 0
+  else
+    status=$?
+    # Do not retry an interrupted upload or hide the final failure.
+    if (( status >= 128 || period == 10 )); then exit "$status"; fi
+    printf 'Upload failed at -B %s. Retrying at a slower ISP clock.\n' "$period" >&2
+  fi
+done

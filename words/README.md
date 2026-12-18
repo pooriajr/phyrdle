@@ -133,8 +133,12 @@ physical hardware has not been measured.
 
 ## No-repeat cycles
 
-Each new game draws randomly from the unused targets and saves the draw
-immediately, including a game started by powering on. A restart continues
+The first game after a flash that erases EEPROM starts with HEART.
+It counts toward the first cycle. Later games draw randomly from unused
+targets, including at the start of each new cycle. If HEART is removed
+from the curated list, the first draw is random too.
+
+Each draw is saved immediately, including a game started by powering on. A restart continues
 the same cycle with a fresh target, even if the previous one went unsolved.
 Starting in DEBUG does not draw a word. When all targets have appeared,
 the next cycle starts with a different word from the last one (unless
