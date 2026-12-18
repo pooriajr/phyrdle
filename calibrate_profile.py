@@ -233,7 +233,7 @@ def choose_port(remembered=None):
                 print(f'  {i}) {port}' + (' [default]' if i == default else ''))
             prompt = f'Choose a number [{default}], R to rescan, or Q to quit: '
         else:
-            print('\nNo USB serial ports found. Connect the Nano USB cable or a USB-to-serial adapter.')
+            print('\nNo USB serial ports found. Connect a USB-to-serial adapter to the ATmega328PB UART.')
             print('USBasp is a programmer and will not appear as a serial port.')
             prompt = 'Press Enter to rescan, or Q to quit: '
         answer = input(prompt).strip().lower()

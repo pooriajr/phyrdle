@@ -1,6 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Script to monitor Arduino sketch
-echo "Monitoring"
-
-arduino-cli monitor -p /dev/cu.usbmodem101 -b arduino:avr:mega
+# The ATmega328PB UART requires a separate USB-to-serial adapter.
+if [[ $# -ne 1 ]]; then
+  echo "Usage: ${0##*/} SERIAL_PORT" >&2
+  exit 2
+fi
+exec arduino-cli monitor --port "$1" --config baudrate=9600

@@ -10,10 +10,19 @@ DIAGNOSTIC="${PHYRDLE_UPLOAD_DIAGNOSTIC:-0}"
 EXTRA_FLAGS=""
 BUILD_DIR="$SKETCH_DIR/build/upload-usbasp"
 NO_COMPILE=0
+COMPILE_ONLY=0
 args=()
 for arg in "$@"; do
-  if [[ "$arg" == --no-compile ]]; then NO_COMPILE=1; else args+=("$arg"); fi
+  case "$arg" in
+    --no-compile) NO_COMPILE=1 ;;
+    --compile-only) COMPILE_ONLY=1 ;;
+    *) args+=("$arg") ;;
+  esac
 done
+if [[ "$NO_COMPILE" == 1 && "$COMPILE_ONLY" == 1 ]]; then
+  echo 'Choose either --compile-only or --no-compile.' >&2
+  exit 2
+fi
 if [[ ${#args[@]} -gt 0 ]]; then set -- "${args[@]}"; else set --; fi
 if [[ "$DIAGNOSTIC" == 1 ]]; then
   STATE_FILE="$SKETCH_DIR/.usbasp-diagnostic-profile"
@@ -46,7 +55,8 @@ if [[ ${#profile_names[@]} -eq 0 ]]; then
 fi
 
 usage() {
-  printf 'Usage: %s [PROFILE | --last | --list] [--no-compile]\n' "${0##*/}"
+  printf 'Usage: %s [PROFILE | --last | --list] [--compile-only | --no-compile]\n' "${0##*/}"
+  printf '%s\n' '--compile-only saves a build without programming the board.'
   printf '%s\n' '--no-compile reuses the last compiled build for this mode without prompting.'
   printf 'Without arguments, choose a profile; Enter accepts the remembered choice.\n'
   printf 'Profiles discovered in profiles/:\n'
@@ -81,7 +91,7 @@ if [[ "$NO_COMPILE" == 1 ]]; then
     exit 1
   fi
   compiled_profile="$(cat "$BUILD_DIR/profile")"
-  if [[ $# -eq 0 || "${1:-}" == --last ]]; then set -- "$compiled_profile"; fi
+  if [[ $# -eq 0 ]]; then set -- "$compiled_profile"; fi
 fi
 previous="${profile_names[0]}"
 if find_profile yageo-10k; then previous=yageo-10k; fi
@@ -158,12 +168,16 @@ else
   arduino-cli compile --fqbn "$FQBN" \
     --library "$fastled_dir" \
     --build-property build.f_cpu=8000000L \
-    --build-property "build.extra_flags=-DPHYRDLE_CLOCK_PRESCALER=clock_div_1 -DPHYRDLE_PROFILE_FILE=profiles/$profile_file$EXTRA_FLAGS" \
+    --build-property "build.extra_flags=-DPHYRDLE_PROFILE_FILE=profiles/$profile_file$EXTRA_FLAGS" \
     --build-path "$TEMP_BUILD" "$SKETCH_DIR"
   printf '%s\n' "$choice" > "$TEMP_BUILD/profile"
   printf '%s\n' "$FQBN" > "$TEMP_BUILD/fqbn"
   rm -rf -- "$BUILD_DIR"
   mv -- "$TEMP_BUILD" "$BUILD_DIR"
+fi
+if [[ "$COMPILE_ONLY" == 1 ]]; then
+  printf 'Build saved in %s\n' "$BUILD_DIR"
+  exit 0
 fi
 printf 'Uploading %s via USBasp and verifying...\n' "$choice"
 arduino-cli upload --fqbn "$FQBN" --programmer usbasp \

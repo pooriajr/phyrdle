@@ -39,7 +39,7 @@ void randomAnswer(char *out);
 //
 // The used-word set lives in RAM and so clears on power-up or reset.
 // It costs ceil(WORDSET_ANSWER_COUNT/8) bytes when used.
-// Phyrdle uses randomWord() with replacement, so this tracker is linked out.
+// The game uses AnswerCycle in EEPROM, so this RAM tracker is linked out.
 bool pickUnusedAnswer(char *out);
 
 // Forget which answers have been drawn.

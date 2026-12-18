@@ -20,7 +20,7 @@ inline bool scanGuess(Slot (&slots)[WORD_LENGTH]) {
 }
 
 // The physical set has one tile per letter. A match anywhere else is orange.
-inline bool scoreGuess(Slot (&slots)[WORD_LENGTH], const String &target, bool valid) {
+inline bool scoreGuess(Slot (&slots)[WORD_LENGTH], const char (&target)[WORD_LENGTH + 1], bool valid) {
   bool won = valid;
   for (int i = 0; i < WORD_LENGTH; ++i) {
     Slot &slot = slots[i];

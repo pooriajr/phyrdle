@@ -109,8 +109,9 @@ dropout can give R in the log and yellow on the board. The additional fields
 transitions per slot since the previous report.
 Output is buffered so serial logging does not block ADC sampling.
 
-USBasp does not provide serial monitoring; use the Nano USB serial connection
-or a USB-to-serial adapter. Close Serial Monitor before starting calibration.
+USBasp does not provide serial monitoring. For optional calibration, connect
+a separate USB-to-serial adapter to the board UART. Use `./monitor.sh SERIAL_PORT`
+to inspect logs and close the monitor before starting calibration.
 
 ## Automatic profile calibration
 

@@ -71,8 +71,9 @@ int main() {
   for (const char *bad : {"", "abcd", "abcdef", "ab1ds", "ab ds", "zzzzs", "zzzzz"})
     check(!dictionary.isValid(bad), "adapter accepted malformed or nonexistent word");
   for (size_t i = 0; i < answers.size(); ++i) {
-    const String target = dictionary.getWordAt(i);
-    std::string lower = target.c_str();
+    char target[WORD_LENGTH + 1];
+    dictionary.getWordAt(i, target);
+    std::string lower = target;
     check(lower.size() == 5, "wrong target length");
     for (char &letter : lower) {
       check(letter >= 'A' && letter <= 'Z', "target must remain uppercase");
@@ -82,15 +83,50 @@ int main() {
     check(dictionary.isValid(target), "curated target is not an accepted guess");
     check(std::set<char>(lower.begin(), lower.end()).size() == 5, "target repeats a tile");
   }
-  check(dictionary.getWordAt(-1).length() == 0, "negative answer index accepted");
-  check(dictionary.getWordAt(answers.size()).length() == 0, "past-end answer index accepted");
-  for (int i = 0; i < 10000; ++i) {
-    const String target = dictionary.randomWord();
-    std::string lower = target.c_str();
+  char target[WORD_LENGTH + 1];
+  dictionary.getWordAt(-1, target);
+  check(!target[0], "negative answer index accepted");
+  dictionary.getWordAt(answers.size(), target);
+  check(!target[0], "past-end answer index accepted");
+  // Reconstruct the dictionary and restore only EEPROM at simulated restarts.
+  // A full cycle must survive a restart even on the last or first draw.
+  EEPROM.bytes[0] = 42;
+  std::set<std::string> cycle;
+  std::string previous;
+  const size_t draws = std::max(size_t(10000), 3 * answers.size());
+  for (size_t i = 0; i < draws; ++i) {
+    const size_t pos = i % answers.size();
+    if (!pos || pos == answers.size()-1 || i % 73 == 0) {
+      const auto saved = EEPROM.bytes;
+      EEPROM = FakeEEPROM();
+      EEPROM.bytes = saved;
+      std::srand(7);
+    }
+    unsigned before = EEPROM.writes;
+    Dictionary().randomWord(target);
+    std::string lower = target;
     for (char &letter : lower) letter += 'a' - 'A';
     check(aset.count(lower) != 0, "random target outside curated pool");
+    check(answers.size() == 1 || lower != previous, "immediate repeat at cycle boundary");
+    check(cycle.insert(lower).second, "repeated target before exhausting pool");
+    if (pos && pos+1 < answers.size())
+      check(EEPROM.writes == before+1, "ordinary draw should update one EEPROM byte");
+    if (pos+1 == answers.size()) {
+      check(cycle == aset, "cycle did not cover approved answers");
+      cycle.clear();
+    }
+    previous = lower;
   }
-  std::printf("0. game adapter accepts both cases, rejects invalid plurals, preserves every target\n");
+  check(EEPROM.bytes[0] == 42, "history overwrote RNG seed");
+  // A different list of the same size invalidates the old bit positions.
+  EEPROM.put(AnswerCycle::LIST_ID, uint32_t(WORDSET_TARGET_ID ^ 1));
+  cycle.clear();
+  for (size_t i = 0; i < answers.size(); ++i) {
+    const auto index = AnswerCycle::draw();
+    if (index < answers.size()) cycle.insert(answers[index]);
+  }
+  check(cycle == aset, "stale list history survived target edits");
+  std::printf("0. %zu game draws with EEPROM restarts, full cycles and list changes passed\n", draws);
 
   // 1. every guess word is accepted
   for (const auto &w : guesses)

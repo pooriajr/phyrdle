@@ -14,8 +14,7 @@ Delete lines from [curated_targets.txt](curated_targets.txt) and save. Leave
 at least one word. Blank lines are ignored. Keep one lowercase word per line
 in alphabetical order. Removed targets remain valid guesses.
 
-Normal game builds with `./upload_usbasp.sh --last`, `./upload.sh` or
-`make compile` regenerate the dictionary automatically. The `--no-compile`
+Normal game builds with `./upload_usbasp.sh`, `make upload` or `make compile` regenerate the dictionary automatically. The `--no-compile`
 option reuses the previous binary and skips edits. For the Arduino IDE or
 direct Arduino CLI builds, run `make dictionary` first.
 
@@ -37,7 +36,8 @@ From the sketch directory:
 make dictionary          # validate approvals and regenerate all game word data
 make dictionary-check    # reject stale outputs or invalid approvals/source hashes
 make test-dictionary     # curation-policy checks and exhaustive native verification
-make compile             # complete Arduino Nano game at 8 MHz
+make compile             # build for the ATmega328PB at 8 MHz without uploading
+make upload              # compile, upload via USBasp and verify
 ```
 
 Commit approval changes, generated outputs, and the generated
@@ -131,10 +131,27 @@ uses 69.7% less space, including target selection. Membership is exact and has
 no probabilistic false positives. Space efficiency improves; lookup speed on
 physical hardware has not been measured.
 
-The game keeps its uppercase String API. Target draws continue using the
-existing seeded RNG and may repeat. The optional library no-repeat picker is
-not used, and its tracker is removed by the linker. No repeat-history or
-additional EEPROM behavior has been introduced.
+## No-repeat cycles
+
+Each new game draws randomly from the unused targets and saves the draw
+immediately, including a game started by powering on. A restart continues
+the same cycle with a fresh target, even if the previous one went unsolved.
+Starting in DEBUG does not draw a word. When all targets have appeared,
+the next cycle starts with a different word from the last one (unless
+there is only one target).
+
+The ATmega328PB stores progress in EEPROM. Bytes 0–3 remain reserved for
+the boot seed. Bytes 4–7 identify the sorted target list, 8–9 hold the
+previous cycle's final index, and byte 10 indicates which bit value means
+used. Starting at byte 11, one bit per target takes 160 bytes for 1,273
+targets. Ordinary draws update one history byte. At the boundary the bit
+meaning flips, avoiding a full erase. The game keeps the target in a
+six-byte uppercase buffer.
+
+Changing the target list starts a new cycle, even for an equal-size edit.
+Guess-only edits do not change the list identifier. Reflashing with an
+EEPROM erase also clears history. The optional RAM-only picker in WordSet
+is independent of this history and isn't used by the game.
 
 ## Verification
 
@@ -143,12 +160,14 @@ frequency, gaps never auto-fill, invalid approvals fail, regular/irregular
 plural policy is preserved, and spelling variants retain the right lemmas.
 Native tests cover the game adapter, every guess/target, rejected-target
 regressions, added words, case conversion, malformed input, index boundaries,
-10,000 random target draws, and the optional library no-repeat API. They sweep
+10,000 game draws with simulated restarts, cycle boundaries, target-list
+changes, and the optional library no-repeat API. They sweep
 all **11,881,376** five-letter strings to prove exact dictionary membership.
 
-The host shim covers only the Arduino String/RNG interface used by the adapter.
-Real AVR builds are checked separately using Arduino AVR core 1.8.8, FastLED
-3.10.2, and an 8 MHz CPU. See final build measurements below.
+Host tests emulate EEPROM and the Arduino string and random interfaces.
+Firmware builds use MiniCore for the ATmega328PB with the internal 8 MHz
+oscillator, no bootloader, and FastLED. Both Make targets use the last
+successfully uploaded game profile. Override it with `PROFILE=eco-10k-mean8-calibrated`.
 
 No firmware was uploaded; physical-device responsiveness has not been tested.
 Static RAM reports exclude runtime stack/heap use.

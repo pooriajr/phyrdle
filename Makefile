@@ -1,9 +1,7 @@
 .PHONY: compile upload dictionary dictionary-check test-dictionary test-light-feedback
 .DEFAULT_GOAL := compile
 
-FQBN := arduino:avr:nano
-PORT ?= /dev/cu.usbserial-10
-CPU_FREQUENCY := 8000000L
+PROFILE ?= --last
 TEST_CXX ?= c++
 
 dictionary:
@@ -27,11 +25,11 @@ test-light-feedback:
 		tests/light_feedback_test.cpp -o "$$test_binary"; \
 	"$$test_binary"
 
-compile: dictionary
-	arduino-cli compile --fqbn $(FQBN) --build-property build.f_cpu=$(CPU_FREQUENCY) arduino_sketch.ino
+compile:
+	./upload_usbasp.sh "$(PROFILE)" --compile-only
 
-upload: compile
-	arduino-cli upload --port $(PORT) --fqbn $(FQBN) arduino_sketch.ino
+upload:
+	./upload_usbasp.sh "$(PROFILE)"
 
 .PHONY: test test-input test-calibration test-gameplay
 test: test-dictionary test-light-feedback test-input test-calibration test-gameplay

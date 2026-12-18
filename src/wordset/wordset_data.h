@@ -15,6 +15,7 @@
 
 #define WORDSET_GUESS_COUNT  11739
 #define WORDSET_ANSWER_COUNT 1273
+#define WORDSET_TARGET_ID 0x51c66479UL
 #define WORDSET_FLASH_BYTES  17813
 
 namespace wordset_data {

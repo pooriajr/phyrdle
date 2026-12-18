@@ -1,19 +1,13 @@
 #include <avr/power.h>
 
-// Default to dividing the Nano's 16 MHz crystal by two. The ATmega328PB USBasp
-// build selects clock_div_1 for its internal 8 MHz oscillator. Set the clock
-// before Arduino initializes so timers, serial, and FastLED agree with F_CPU.
-#if F_CPU != 8000000L
-#error "Phyrdle must be compiled with F_CPU=8000000L"
-#endif
-
-#ifndef PHYRDLE_CLOCK_PRESCALER
-#define PHYRDLE_CLOCK_PRESCALER clock_div_2
+// Use the internal 8 MHz oscillator without division before Arduino starts.
+#if !defined(__AVR_ATmega328PB__) || F_CPU != 8000000L
+#error "Select MiniCore ATmega328PB with the internal 8 MHz clock"
 #endif
 
 void initClockPrescaler() __attribute__((naked, section(".init3"), used));
 void initClockPrescaler() {
-  clock_prescale_set(PHYRDLE_CLOCK_PRESCALER);
+  clock_prescale_set(clock_div_1);
 }
 
 // LED strip selection:
@@ -52,7 +46,7 @@ unsigned long winTimestamp = 0;
 unsigned long lastLogTimestamp = 0; // For controlling log frequency
 
 Dictionary dictionary;
-String targetWord;
+char targetWord[WORD_LENGTH + 1];
 
 void setup() {
   // Show the normal idle frame while the random seed is collected.
@@ -154,7 +148,7 @@ void resetGame() {
   FastLED.setBrightness(NORMAL_BRIGHTNESS);
 
   // Pick a new target word. The RNG is seeded once in setup().
-  targetWord = dictionary.randomWord();
+  dictionary.randomWord(targetWord);
 
   // Always log the new target word
   Serial.print("New target word: ");

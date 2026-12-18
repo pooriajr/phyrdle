@@ -43,7 +43,7 @@ brightness change.
 
 Run `make test` for the full host suite, including input, scoring, LED frame
 counts, calibration and dictionary checks. Use `make test-light-feedback` for
-timing tests alone and `make compile` to build the Nano firmware. A useful physical check is to place
+timing tests alone and `make compile` to build the ATmega328PB firmware. A useful physical check is to place
 an incomplete guess, complete an all-absent word, remove a tile during reveal,
 replace one without emptying the whole board, try an invalid word and remove
 a tile during both its pulsing and steady-red phases, and complete a winning guess.
