@@ -3,8 +3,8 @@
 #
 # Everything here was flagged by hand from the generated answer list, plus the
 # five-letter entries of the LDNOOBW public profanity list. Edit freely and
-# run make dictionary -- ordinary words that merely read as grim
-# (death, kills, slave, crash) are deliberately NOT listed.
+# run make dictionary. Additional editorial exclusions, including
+# sensitive topics and brand names, are recorded in curation_exclusions.tsv.
 #
 # slurs
 dykes

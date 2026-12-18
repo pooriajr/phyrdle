@@ -1,7 +1,7 @@
 # Phyrdle dictionary
 
-The game accepts **11,739 guesses** and draws targets from **2,000 explicitly
-curated words**. All targets have five distinct letters for the physical tiles.
+The game accepts **11,739 guesses** and draws targets from the
+**curated target list**. All targets have five distinct letters for the physical tiles.
 Regular noun plurals are guesses only; familiar irregular plurals are allowed.
 
 Start with [the full target list](curated_targets.txt) and
@@ -10,9 +10,15 @@ approval list. Wikipedia frequency is only an optional review aid.
 
 ## Editing and regeneration
 
-- `curated_targets.txt`: the authoritative, reviewed pool. Exactly 2,000 unique,
-  alphabetically sorted lowercase words. Replace an entry with another reviewed
-  word when editing the pool; the generator never automatically backfills.
+Delete lines from [curated_targets.txt](curated_targets.txt) and save. Leave
+at least one word. Blank lines are ignored. Keep one lowercase word per line
+in alphabetical order. Removed targets remain valid guesses.
+
+Normal game builds with `./upload_usbasp.sh --last`, `./upload.sh` or
+`make compile` regenerate the dictionary automatically. The `--no-compile`
+option reuses the previous binary and skips edits. For the Arduino IDE or
+direct Arduino CLI builds, run `make dictionary` first.
+
 - `curation_exclusions.tsv`: explicit editorial rejections, with reason
   categories. Rejected words remain eligible guesses.
 - `answer_blocklist.txt`: the supplied answer-only exclusions, retained.
@@ -37,8 +43,8 @@ make compile             # complete Arduino Nano game at 8 MHz
 Commit approval changes, generated outputs, and the generated
 `src/wordset/wordset_data.h` together. Add genuinely new words to `guesses.txt`
 as well. Invalid spelling, repeated target letters, duplicate approvals,
-regular noun plurals, rejected words, unknown guesses, and incorrect approval
-counts stop the build. A stale header check also fails instead of silently
+regular noun plurals, rejected words, unknown guesses, and an empty target
+list stop the build. A stale header check also fails instead of silently
 changing the approved pool.
 
 Ordinary Arduino IDE and upload-script builds use the committed header. They
@@ -61,8 +67,8 @@ Source lemmas are matched by ESDB spelling/variant key, so `molds` is paired
 with `mold` instead of the neighboring British `mould` spelling. The snapshot
 covers noun forms matching the union of the conservative dictionary and the
 broad guess set: 3,132 records for 3,086 words. This covers the wider curated
-pool as well as the initial conservative one. Ordinary past tenses and
-verb-only third-person forms remain permitted when explicitly approved.
+pool as well as the initial conservative one. The editorial review also filters routine
+`-ed` past tenses and third-person verbs as described in [CURATION.md](CURATION.md).
 
 The plural snapshot can be rebuilt from a local checkout of ESDB revision
 `1e5b7d3a72f47a71da5d28686c1dd4b397178485`:

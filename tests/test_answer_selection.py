@@ -11,16 +11,16 @@ class AnswerSelectionTest(unittest.TestCase):
     def test_approval_controls_membership_instead_of_frequency_or_auto_backfill(self):
         approved = ["crane", "spork"]
         selected = select_curated_answers(
-            approved, {"crane", "spork", "synod"}, set(), 2,
+            approved, {"crane", "spork", "synod"}, set(),
             excluded_plurals=set(), frequencies={"synod": 100000, "crane": 10})
         self.assertEqual(selected, ["crane", "spork"])
-        with self.assertRaisesRegex(ValueError, "review replacements explicitly"):
-            select_curated_answers(
-                ["crane"], {"crane", "spork", "synod"}, set(), 2,
-                excluded_plurals=set(), frequencies={"synod": 100000})
+        remaining = select_curated_answers(
+            ["crane"], {"crane", "spork", "synod"}, set(),
+            excluded_plurals=set(), frequencies={"synod": 100000})
+        self.assertEqual(remaining, ["crane"])
 
     def test_invalid_or_unreviewed_target_manifest_is_rejected(self):
-        cases = [(["crane", "crane"], "unique"),
+        cases = [([], "at least one"), (["crane", "crane"], "unique"),
                  (["spork", "crane"], "alphabetical"),
                  (["apple"], "distinct"), (["CRANE"], "lowercase"),
                  (["crane"], "explicitly excluded"),
@@ -31,7 +31,7 @@ class AnswerSelectionTest(unittest.TestCase):
                     select_curated_answers(
                         approved, {"crane", "apple", "CRANE", "years"},
                         {"crane"} if message == "explicitly excluded" else set(),
-                        len(approved), excluded_plurals={"years"}, frequencies={})
+                        excluded_plurals={"years"}, frequencies={})
 
     def test_regular_plurals_are_excluded_but_irregular_plurals_can_be_approved(self):
         forms = [("years", "year"), ("cries", "cry"), ("boxes", "box"),
@@ -41,7 +41,7 @@ class AnswerSelectionTest(unittest.TestCase):
         self.assertEqual(excluded, {"years", "cries", "boxes", "jeans"})
         approved = sorted(["fungi", "media", "wives", "women", "virus", "bonus", "focus"])
         selected = select_curated_answers(
-            approved, set(approved), set(), len(approved),
+            approved, set(approved), set(),
             excluded_plurals=excluded, frequencies={})
         self.assertEqual(selected, approved)
 

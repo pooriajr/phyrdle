@@ -1,7 +1,7 @@
-# The 2,000 curated targets
+# Curated targets
 
 The complete, authoritative list is [curated_targets.txt](curated_targets.txt).
-It contains exactly 2,000 unique, alphabetically sorted words. Every word has
+It contains unique, alphabetically sorted words. Every word has
 five distinct letters and is an accepted guess.
 
 This is an explicit assistant familiarity review for a general adult
@@ -22,36 +22,49 @@ fragments, and unnatural or uncommon forms. A second pass reconsidered
 borderline choices and added familiar replacements. A final pass removed
 additional weak targets, including `cloys` and the mechanical verb `trued`.
 
-Compared with the previous 1,000-word Wikipedia-ranked pool, the final list
-keeps 960 words, removes 40, and adds 1,040 reviewed words. Of the final pool,
-1,919 words occur in the original conservative dictionary; 81 come from the
-broader guess dictionary or the three separately verified additions below.
+A later familiarity review removed 53 words, including `owlet`, from the
+original 2,000 approvals. The list has no fixed quota.
 
-The record [curation_exclusions.tsv](curation_exclusions.tsv) contains 563
+The record [curation_exclusions.tsv](curation_exclusions.tsv) contains
 explicit exclusions and their editorial reason categories. Most unselected
 words from the larger guess dictionary remain guesses without needing an
 individual exclusion record. An approval is always required to become a target.
 
 ## Choices retained deliberately
 
-- Ordinary past tenses and other natural inflections are allowed: `baked`,
-  `cawed`, `pored`, `spied`, `woken`, and similar forms remain fair words.
+- Keep the reveal comfortable for a mixed audience. Avoid sexual references,
+  insults, graphic bodily functions, and reminders of trauma, bereavement,
+  or serious illness. A neutral word can stay when its everyday meaning is
+  clear, even if it also has a slang use. Avoid brand names as targets.
+- Skip forms that feel like padding a shorter word to five letters, such as
+  `wider`, `giver`, `untag`, and `dimly`. Keep familiar standalone meanings
+  such as `baker` for the occupation and `later` for time.
+- Skip routine past-tense forms ending in `-ed`, including `cawed`, `faxed`,
+  and `pored`. Retain familiar standalone adjectives like `tired` and `bored`,
+  nouns like `moped`, and base words like `shred`.
+- Skip third-person verb forms such as `dines`, `doxes`, and `earns`.
+  Keep words like `lives` that also have a familiar independent noun use.
 - Regular noun plurals such as `years`, `boxes`, and `cries` are guesses only.
   Familiar irregular plurals such as `fungi`, `women`, `wives`, `lives`, and
   `media` are approved. Irregular status alone does not guarantee approval:
   the unfamiliar `septa`, `phyla`, and `carpi` are excluded.
-- Common British and American spellings can both be targets. Examples include
-  `fiber`/`fibre`, `liter`/`litre`, and `miter`/`mitre`. The pool also includes
-  familiar forms such as `leant`, `spelt`, and `spilt`.
-- Familiar loanwords, foods, materials, and lexicalized labels are allowed:
-  `adieu`, `anime`, `gouda`, `mochi`, `queso`, `lycra`, and `mylar`, for example.
-  These are selected for their ordinary vocabulary uses, not as people or
-  place-name answers.
-- Recognizable contemporary language is represented by words such as `admin`,
-  `emoji`, `janky`, `judgy`, `snark`, `swole`, `techy`, `unbox`, and `untag`.
-- Standard adult written vocabulary such as `demur`, `exult`, `posit`, and
-  `thrum` remains eligible as a reasonable challenge. Familiarity varies with
-  readers' ages, regions, and interests; these choices are editorial judgments.
+- Common British and American spellings can both be targets. For example, both
+  `fiber` and `fibre` qualify. Only `liter` is a target for the unit of volume. The pool also includes
+  familiar forms such as `spelt` and `spilt`.
+- Judge borrowed words by how naturally they stand alone in everyday English.
+  Keep familiar answers such as `bagel`, `piano`, and `hotel`. Leave expressions
+  such as `adios` and more specialized terms such as `pinot`, `bento`, and
+  `stein` available as guesses only.
+- Exclude slang and highly colloquial answers, including `swole`, `twerk`,
+  `tushy`, and `homie`. Keep words with a clear everyday meaning independent
+  of a slang sense, such as `joint` and `shade`.
+- Be especially selective with adjectives ending in Y. Keep everyday words
+  like `salty`, `angry`, and `heavy`. Leave `balmy`, `judgy`, and `junky` as
+  guesses only. This preference also applies to familiar but awkward forms.
+- Prefer words an adult can recognize outside a particular trade or phrase.
+  Keep challenging words like `fjord`, `haiku`, and `prism`. Reserve terms like
+  `joist`, `lathe`, and `dowel` for guesses, along with less familiar literary
+  words like `demur` and `thrum`.
 
 The previous problem entries `begum`, `burgh`, `canto`, `copra`, `ketch`,
 `laird`, `lough`, `quint`, `sager`, `sahib`, `septa`, `synod`, `talus`,
@@ -59,9 +72,8 @@ The previous problem entries `begum`, `burgh`, `canto`, `copra`, `ketch`,
 
 ## Extra dictionary verification
 
-Three familiar approved words were missing from the supplied guess set, so
-both guess coverage and the target pool now include them. These are independent
-editorial choices, not words automatically selected from dictionary definitions:
+The following words were added to the supplied guess dictionary after review.
+All three remain valid guesses. Only the target list determines which can be drawn.
 
 - [spork — Merriam-Webster](https://www.merriam-webster.com/dictionary/spork)
 - [swole — Merriam-Webster](https://www.merriam-webster.com/dictionary/swole)
@@ -72,14 +84,12 @@ was removed. The definitions themselves are not copied into this repository.
 
 ## Keeping curation stable
 
-`build_answers.py` requires exactly 2,000 explicit approvals. It validates
+`build_answers.py` requires at least one approved target. It validates
 spelling, tile compatibility, guess membership, regular-plural status, and
 exclusion conflicts. It never fills a gap from Wikipedia or an unreviewed list.
-To change the pool, explicitly remove one approval, review a replacement, add
-it to the approval file (and guesses if necessary), and regenerate.
+Delete lines from `curated_targets.txt` to remove targets. No replacements are required.
 
 Wikipedia occurrence counts remain available in `answer_ranking.tsv` as an
 optional review view. They do not determine target membership. `NA` means the
 word was not found in the supplied frequency snapshot; it does not mean the
-word is invalid or has zero familiarity. `cawed`, `clomp`, and `rewax` are the
-three approved words without a recorded count.
+word is invalid or has zero familiarity.

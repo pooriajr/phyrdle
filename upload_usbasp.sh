@@ -127,6 +127,9 @@ if [[ "$NO_COMPILE" == 1 ]]; then
   fi
   printf 'Using last compiled build: %s\n' "$choice"
 else
+  if [[ "$DIAGNOSTIC" != 1 ]]; then
+    python3 "$SKETCH_DIR/words/build_dictionary.py"
+  fi
   # Select FastLED explicitly instead of depending on automatic library discovery.
   arduino_user_dir="$(arduino-cli config get directories.user)"
   fastled_dir=""

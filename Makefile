@@ -27,7 +27,7 @@ test-light-feedback:
 		tests/light_feedback_test.cpp -o "$$test_binary"; \
 	"$$test_binary"
 
-compile:
+compile: dictionary
 	arduino-cli compile --fqbn $(FQBN) --build-property build.f_cpu=$(CPU_FREQUENCY) arduino_sketch.ino
 
 upload: compile

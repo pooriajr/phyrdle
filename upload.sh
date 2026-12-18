@@ -27,6 +27,7 @@ cd "$SKETCH_DIR"
 
 BUILD_DIR="$SKETCH_DIR/build/upload-serial"
 if [[ "$NO_COMPILE" == 0 ]]; then
+  python3 "$SKETCH_DIR/words/build_dictionary.py"
   mkdir -p "$SKETCH_DIR/build"
   TEMP_BUILD="$(mktemp -d "$SKETCH_DIR/build/serial.XXXXXX")"
   trap 'rm -rf -- "$TEMP_BUILD"' EXIT

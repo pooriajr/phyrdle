@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent
-ANSWER_COUNT = 2000
 WORD = re.compile(r"[a-z]{5}")
 
 
@@ -27,15 +26,12 @@ def regular_plural_exclusions(forms):
     return regular - irregular
 
 
-def select_curated_answers(approved, guesses, blocked, count, *, excluded_plurals, frequencies):
+def select_curated_answers(approved, guesses, blocked, *, excluded_plurals, frequencies):
     """Approval determines membership; frequency only orders the review report."""
-    if count <= 0:
-        raise ValueError("answer count must be positive")
+    if not approved:
+        raise ValueError("keep at least one word in curated_targets.txt")
     if len(approved) != len(set(approved)):
         raise ValueError("curated targets must be unique")
-    if len(approved) != count:
-        raise ValueError(f"expected exactly {count} curated targets, got {len(approved)}; "
-                         "review replacements explicitly instead of automatic backfilling")
     if approved != sorted(approved):
         raise ValueError("curated targets must be alphabetical")
     for word in approved:
@@ -88,9 +84,10 @@ def build_answers(check=False):
                for line in (ROOT / "answer_blocklist.txt").read_text().splitlines()}
     with (ROOT / "curation_exclusions.tsv").open() as stream:
         blocked.update(row["word"] for row in csv.DictReader(stream, delimiter="\t"))
-    approved = (ROOT / "curated_targets.txt").read_text().splitlines()
+    approved = [line.strip() for line in (ROOT / "curated_targets.txt").read_text().splitlines()
+                if line.strip()]
     ranked = select_curated_answers(
-        approved, guesses, blocked, ANSWER_COUNT,
+        approved, guesses, blocked,
         excluded_plurals=regular_plural_exclusions(forms), frequencies=frequencies)
     outputs = {
         "answers.txt": "".join(word + "\n" for word in sorted(ranked)),
