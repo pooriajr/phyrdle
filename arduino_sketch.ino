@@ -35,12 +35,13 @@ static_assert(SLOT_COUNT == NUM_LEDS, "One LED per slot");
 #include "rng_seed.h"
 
 #define WIN_ANIMATION_INTERVAL 5 // Keep the rainbow entry sweep responsive
-#define WIN_TIMEOUT 8000  // 8 seconds in milliseconds
 #define LOG_INTERVAL 1000 // 1 second in milliseconds
 #define ENABLE_RUNTIME_DIAGNOSTICS false
 
 // Variables to track win state
 bool diagnosticMode = false;
+bool startupFading = true;
+uint32_t startupStarted = 0;
 bool gameWon = false;
 unsigned long winTimestamp = 0;
 unsigned long lastLogTimestamp = 0; // For controlling log frequency
@@ -49,9 +50,9 @@ Dictionary dictionary;
 char targetWord[WORD_LENGTH + 1];
 
 void setup() {
-  // Show the normal idle frame while the random seed is collected.
   setupLighting();
-  updateSlotLEDs(slots, SLOT_COUNT);
+  startupStarted = millis();
+  updateStartupFade(slots, 0);
 
   analogReference(DEFAULT);
   Serial.begin(9600);
@@ -81,7 +82,7 @@ void loop() {
   unsigned long currentTime = millis();
 
   // Check if we're in a win state and if the timeout has elapsed
-  if (gameWon && (currentTime - winTimestamp >= WIN_TIMEOUT)) {
+  if (gameWon && (currentTime - winTimestamp >= WIN_DURATION_MS)) {
     // Reset the game after win timeout
     resetGame();
     Serial.println("Game reset with new word after win!");
@@ -96,7 +97,10 @@ void loop() {
   }
 
   if (scanGuess(slots)) check_word();
-  if (!gameWon) updateSlotLEDs(slots, SLOT_COUNT);
+  if (startupFading) {
+    startupFading = updateStartupFade(slots, currentTime - startupStarted);
+  }
+  if (!gameWon && !startupFading) updateSlotLEDs(slots, SLOT_COUNT);
 
   // Log only once per second
   if (ENABLE_RUNTIME_DIAGNOSTICS &&

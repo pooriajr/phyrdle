@@ -41,6 +41,11 @@ uint32_t lastRainbowFrameAt = 0;
 const uint8_t NORMAL_BRIGHTNESS = 50;
 const uint8_t RAINBOW_BRIGHTNESS = 200;
 const uint16_t RAINBOW_FRAME_MS = 100;
+constexpr uint16_t STARTUP_FADE_MS = 1000;
+constexpr uint16_t WIN_DURATION_MS = 8000;
+constexpr uint16_t WIN_FADE_MS = 1200;
+constexpr uint16_t WIN_DARK_MS = 500;
+constexpr uint16_t WIN_FADE_END_MS = WIN_DURATION_MS - WIN_DARK_MS;
 
 // Initialize the LED strip
 void setupLighting() {
@@ -66,6 +71,18 @@ void showIfChanged() {
   brightness = FastLED.getBrightness();
   sent = true;
   FastLED.show();
+}
+
+// Fade only the idle display. A recognized tile takes priority immediately.
+bool updateStartupFade(const Slot (&slots)[NUM_LEDS], uint32_t elapsed) {
+  if (elapsed >= STARTUP_FADE_MS) return false;
+  for (const Slot &slot : slots) {
+    if (slot.letter) return false;
+  }
+  const uint8_t white = elapsed * LightFeedback::NEUTRAL_WHITE / STARTUP_FADE_MS;
+  fill_solid(leds, NUM_LEDS, CRGB(white, white, white));
+  showIfChanged();
+  return true;
 }
 
 // Forward declaration of helper function
@@ -139,12 +156,26 @@ void updateLEDForSlot(int ledIndex, Slot &slot, uint32_t now) {
 
 // Reveal the animated rainbow from left to right as soon as a win is detected.
 void updateRainbowAnimation(uint32_t now, uint32_t winStarted) {
-  // Refresh the entry sweep frequently while preserving the rainbow's hue speed.
-  if (uint32_t(now - lastRainbowFrameAt) >= RAINBOW_FRAME_MS) {
+  const uint32_t elapsed = now - winStarted;
+  if (elapsed >= WIN_FADE_END_MS) {
+    FastLED.clear();
+    showIfChanged();
+    return;
+  }
+  const bool fading = elapsed >= WIN_FADE_END_MS - WIN_FADE_MS;
+  // Hold the last hue during the fade to avoid visible color steps.
+  if (!fading && uint32_t(now - lastRainbowFrameAt) >= RAINBOW_FRAME_MS) {
     gHue += 10;
     lastRainbowFrameAt = now;
   }
-  FastLED.setBrightness(RAINBOW_BRIGHTNESS);
+  uint8_t brightness = RAINBOW_BRIGHTNESS;
+  if (fading) {
+    const uint32_t remaining = WIN_FADE_END_MS - elapsed;
+    // Ease down to the dimmest nonzero level before the dark interval.
+    brightness = 1 + remaining * remaining * (RAINBOW_BRIGHTNESS - 1) /
+                     (uint32_t(WIN_FADE_MS) * WIN_FADE_MS);
+  }
+  FastLED.setBrightness(brightness);
   fill_rainbow(leds, NUM_LEDS, gHue, 15);
 
   // Keep slots ahead of the sweep at their original neutral brightness, even
@@ -152,7 +183,7 @@ void updateRainbowAnimation(uint32_t now, uint32_t winStarted) {
   const uint8_t neutral = uint16_t(LightFeedback::NEUTRAL_WHITE) *
                           NORMAL_BRIGHTNESS / RAINBOW_BRIGHTNESS;
   for (uint8_t i = 0; i < NUM_LEDS; ++i) {
-    if (!LightFeedback::rainbowSlotVisible(i, uint32_t(now - winStarted))) {
+    if (!LightFeedback::rainbowSlotVisible(i, elapsed)) {
       leds[i] = CRGB(neutral, neutral, neutral);
     }
   }

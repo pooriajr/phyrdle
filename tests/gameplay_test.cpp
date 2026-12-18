@@ -9,15 +9,32 @@ int main() {
   const auto first = AnswerCycle::draw();
   assert(!scoreGuess(slots, "HEART", false));
   assert(AnswerCycle::draw() == first);
+  resetGuess(slots);
   setupLighting();
   auto render = [&]() { updateSlotLEDs(slots, WORD_LENGTH); };
   auto scan = [&]() {
     nowMs += 7;
     return scanGuess(slots);
   };
+  uint8_t previousWhite = 0;
+  for (uint32_t t = 0; t < 1000; t += 5) {
+    assert(updateStartupFade(slots, t));
+    for (const auto &pixel : leds) {
+      assert(pixel.r == pixel.g && pixel.g == pixel.b);
+      assert(pixel.r >= previousWhite && pixel.r <= previousWhite + 1);
+    }
+    previousWhite = leds[0].r;
+    if (!t) assert(previousWhite == 0);
+  }
+  assert(!updateStartupFade(slots, 1000));
   render();
+  assert(leds[0].r == LightFeedback::NEUTRAL_WHITE && leds[0].r == previousWhite + 1);
+  const int idleShows = FastLED.shows;
   render();
-  assert(FastLED.shows == 1);
+  assert(FastLED.shows == idleShows);
+  slots[0].letter = 'A';
+  assert(!updateStartupFade(slots, 500));
+  slots[0].reset();
   assert(identify(8) == 0 && identify(9) == 'A');
 
   // CRANE against REACT has misplaced, correct and absent letters.
@@ -34,7 +51,7 @@ int main() {
   assert(slots[0].state == MISPLACED && slots[2].state == CORRECT);
   assert(slots[3].state == ABSENT && leds[2].g == CRGB::Green.g);
   int sent = FastLED.shows;
-  assert(sent > 1);
+  assert(sent > idleShows);
   render();
   assert(FastLED.shows == sent);
 
@@ -82,7 +99,30 @@ int main() {
   showIfChanged();
   assert(FastLED.shows == sent+2);
 
+  // Fade across millis() rollover, then stay dark for the final half second.
+  const uint32_t start = UINT32_MAX - 7100;
+  const uint32_t fadeStart = WIN_FADE_END_MS - WIN_FADE_MS;
+  lastRainbowFrameAt = start + fadeStart - 1;
+  updateRainbowAnimation(start + fadeStart - 1, start);
+  uint8_t brightness = FastLED.getBrightness();
+  assert(brightness == RAINBOW_BRIGHTNESS);
+  for (uint32_t t = fadeStart; t < WIN_FADE_END_MS; t += 5) {
+    updateRainbowAnimation(start + t, start);
+    const uint8_t level = FastLED.getBrightness();
+    assert(level <= brightness && brightness - level <= 3);
+    brightness = level;
+  }
+  assert(brightness == 1);
+  sent = FastLED.shows;
+  for (uint32_t t = WIN_DURATION_MS - 500; t < WIN_DURATION_MS; t += 5) {
+    updateRainbowAnimation(start + t, start);
+    for (const auto &pixel : leds) assert(!pixel.r && !pixel.g && !pixel.b);
+    assert(FastLED.shows == sent + 1);
+  }
+  FastLED.setBrightness(NORMAL_BRIGHTNESS);
   resetGuess(slots);
+  render();
+  assert(leds[0].r == LightFeedback::NEUTRAL_WHITE);
   const auto next = AnswerCycle::draw();
   assert(AnswerCycle::COUNT == 1 || next != first);
   for (int i=0; i<4; ++i) assert(!scan());
