@@ -1,41 +1,94 @@
 # Resistor diagnostic
 
+## Enter diagnostics from the game
+
+Install the current normal game firmware once with
+`./upload_usbasp.sh eco-10k-mean8-calibrated` (or your selected profile).
+Power off, place **D E B U G** from left to right, then power on. The five
+lights turn blue together for half a second when the game recognizes the key.
+Remove the tiles and wait for steady white. To resume play, power on without
+the key. During play, DEBUG remains a normal guess. The startup test uses
+the game's own profile and does not require serial or a second upload.
+
+If the board cannot recognize one of the key tiles, the dedicated diagnostic
+build below still works without the key.
+
+## Check the board using only the lights
+
+Check all five empty slots, then insert one tile at a time. Hold each still
+for at least a second. Remove it and wait for steady white before the next.
+Also try four tiles with one empty slot, especially next to A.
+
+- **Dim white** means the game sees an empty slot. If a tile is present,
+  it has not been recognized.
+- **Blue** means the slot is settling after startup or an accepted change.
+- **Green** means a stable accepted letter with all 16 recent averages
+  inside the central half of its range.
+- **Yellow** means less margin or a fluctuation that the game filtered out.
+  A short yellow flash during insertion or removal is normal. Persistent
+  yellow on an empty slot means noise or a tile the game has not accepted.
+- **Red** means an unrecognized value survived debounce, one accepted letter
+  replaced another directly, or the accepted state changed twice in fewer
+  than 16 scans. The warning lasts one second to make brief errors visible.
+  Swapping tiles without waiting for white can trigger it intentionally.
+
+## Confirm a letter in any slot
+
+Green alone means stable. To verify the actual letter, leave just one tile
+in place. After two seconds of settled input the entire strip shows its code
+once for 1.5 seconds, then resumes the stability display. Remove and reinsert
+to repeat. A red alert interrupts the readout.
+
+Read from slot 1 to slot 5. Each **●** is blue and each **·** is off.
+The blue positions add up to the alphabet number using weights 16, 8, 4, 2, 1.
+
+```text
+A  ····●    J  ·●·●·    S  ●··●●
+B  ···●·    K  ·●·●●    T  ●·●··
+C  ···●●    L  ·●●··    U  ●·●·●
+D  ··●··    M  ·●●·●    V  ●·●●·
+E  ··●·●    N  ·●●●·    W  ●·●●●
+F  ··●●·    O  ·●●●●    X  ●●···
+G  ··●●●    P  ●····    Y  ●●··●
+H  ·●···    Q  ●···●    Z  ●●·●·
+I  ·●··●    R  ●··●·
+```
+
+A single pass tests the specific tile
+and slot together. To check slot variation, repeat marginal tiles across all
+five positions. Check the final board with several tiles installed as well.
+
+## What matches the game
+
+Both modes share the strip configuration (WS2812B on pin 2 by default),
+slot pins A0, A1, A2, A3 and A6, Vcc reference, and the same slot reader.
+The reader discards the first conversion, averages up to eight samples and
+requires five consecutive matching classifications before changing the
+accepted letter. Crossing the empty threshold resets the average immediately
+but still requires five scans to change acceptance.
+
+Each loop waits 5 ms after processing. Total scan time also includes ADC,
+LED and other work. Diagnostic colors and the game's animations draw different
+currents, and timing can vary with logging or gameplay. Identical input
+samples and timing give identical letter decisions during normal scanning.
+The diagnostic does not simulate scoring or the win animation.
+
+## Dedicated diagnostic firmware (optional)
+
 Run `./upload_diagnostic_usbasp.sh` in this directory to choose a profile and
 upload via USBasp. Enter accepts the last successful diagnostic profile
 (initially `yageo-10k`). Profiles are discovered from `profiles/*.h`. Use `--list` to list them,
 pass a name such as `yageo-linear-10k` (or `yageo_linear_10k.h`),
 or use `--last`. The diagnostic remembers its choice separately from the game.
 
-The uploader compiles for the Nano at 8 MHz and verifies the uploaded flash.
-It replaces the game firmware; use `./upload_usbasp.sh` to restore the game.
+The uploader targets the ATmega328PB at 8 MHz and verifies the uploaded flash.
+It replaces the game firmware. Use the same explicit profile for both builds
+because each uploader remembers its selection separately. Recompile after
+firmware or profile edits. The `--no-compile` option reuses an older binary.
 
-Each LED corresponds to its slot, using A0, A1, A2, A3, A6 and the game's
-APA102 strip on data pin 11 / clock pin 13. ADC reference is Vcc.
-Every slot is read twice per scan: the first conversion after switching ADC
-inputs is discarded, and only the second is used, matching the game. This
-adds roughly 0.5–0.6 ms of ADC work across five slots. Diagnostic scans remain
-scheduled every 5 ms, with the same eight-sample moving average as the game
-(about 40 ms to fully respond). A rolling window holds the most
-recent 16 averaged readings (about 80 ms); LEDs refresh every 25 ms.
-A settled diagnostic color normally follows within about 145 ms including
-averaging, stability history, and LED refresh. This is not a hardware timing
-guarantee; long processing pauses reset the average rather than retain stale samples.
+Restore the game with `./upload_usbasp.sh eco-10k-mean8-calibrated` or your selected profile.
 
-- **Red:** readings in the window map to different ranges (including empty),
-  or a reading is unrecognized. Crossings remain visible until they leave
-  the window, so insertion/removal can briefly show red.
-- **Yellow:** all readings identify the same letter, but some are outside
-  the central 50% of that letter's detection range.
-- **Green:** every reading identifies the same letter and lies within the
-  central 50% of its range.
-- **Dim white:** every reading is below or at the profile's empty threshold.
-- **Blue:** collecting the initial window after startup.
-
-A stable wrong letter can still show green: this checks detection stability
-and boundary clearance, not the identity printed on the physical tile.
-The diagnostic uses the selected profile's actual inclusive detection ranges.
-
-## Serial readings
+## Optional serial readings for calibration
 
 Open Serial Monitor at **9600 baud**. Once per second, the diagnostic logs
 all five slots using this format:
@@ -49,7 +102,11 @@ Each log line ends with `filter=mean8`. Raw and averaged measurements must not b
 Status codes are G=green, Y=yellow, R=red, E=empty, B=warming up.
 `-` means empty; `?` means unrecognized. The logged extrema and status cover
 all samples since the previous log (about one second), so fluctuations between
-log messages are retained. LEDs still use their rolling 80 ms window.
+log messages are retained. These codes describe the pre-debounce
+calibration envelope and may differ from the LEDs. For instance, a rejected
+dropout can give R in the log and yellow on the board. The additional fields
+`game=A---- changes=1,0,0,0,0` show accepted letters and the count of accepted
+transitions per slot since the previous report.
 Output is buffered so serial logging does not block ADC sampling.
 
 USBasp does not provide serial monitoring; use the Nano USB serial connection
@@ -123,9 +180,3 @@ The calibration CLI remembers the selected profile, last working serial port,
 window count, and padding. Run `./calibrate_profile.py` and press Enter at the
 menus to reuse them. Missing profiles/ports fall back to available choices.
 Explicit command-line options override and update these defaults.
-
-Insertion/removal resets the average when a raw sample crosses the profile’s
-empty threshold. The new state is reflected immediately rather than blending
-empty readings with the tile. Diagnostic LED history also resets at that
-transition. Full-second serial extrema still include transitions so the
-calibration CLI can exclude removal/contact windows.

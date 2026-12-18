@@ -16,12 +16,6 @@ void initClockPrescaler() {
   clock_prescale_set(PHYRDLE_CLOCK_PRESCALER);
 }
 
-#if defined(PHYRDLE_RESISTOR_DIAGNOSTIC) && PHYRDLE_RESISTOR_DIAGNOSTIC
-#include "resistor_diagnostic.h"
-#else
-
-#include "gameplay.h"
-
 // LED strip selection:
 //   false = 3-pin WS2812B strip on THREE_PIN_LED_DATA_PIN
 //   true  = 4-pin APA102/DotStar-style strip with DI/CI pins below
@@ -31,24 +25,34 @@ void initClockPrescaler() {
 #define FOUR_PIN_LED_CLOCK_PIN 13 // CI
 
 #include "lighting.h" // Include the lighting header
+
+constexpr unsigned long CHECK_INTERVAL = 5; // delay after each complete scan
+Slot slots[] = {Slot(A0), Slot(A1), Slot(A2), Slot(A3), Slot(A6)};
+constexpr int SLOT_COUNT = sizeof(slots) / sizeof(slots[0]);
+static_assert(SLOT_COUNT == NUM_LEDS, "One LED per slot");
+
+#include "resistor_diagnostic.h"
+
+#if !defined(PHYRDLE_RESISTOR_DIAGNOSTIC) || !PHYRDLE_RESISTOR_DIAGNOSTIC
+
+#include "gameplay.h"
+
 #include "logging.h"
 #include "rng_seed.h"
 
-#define CHECK_INTERVAL 5 // milliseconds between input scans
 #define WIN_ANIMATION_INTERVAL 5 // Keep the rainbow entry sweep responsive
-#define SLOT_COUNT WORD_LENGTH
 #define WIN_TIMEOUT 8000  // 8 seconds in milliseconds
 #define LOG_INTERVAL 1000 // 1 second in milliseconds
 #define ENABLE_RUNTIME_DIAGNOSTICS false
 
 // Variables to track win state
+bool diagnosticMode = false;
 bool gameWon = false;
 unsigned long winTimestamp = 0;
 unsigned long lastLogTimestamp = 0; // For controlling log frequency
 
 Dictionary dictionary;
 String targetWord;
-Slot slots[SLOT_COUNT] = {Slot(A0), Slot(A1), Slot(A2), Slot(A3), Slot(A6)};
 
 void setup() {
   // Show the normal idle frame while the random seed is collected.
@@ -60,11 +64,25 @@ void setup() {
   Serial.print(F("Hardware profile: "));
   Serial.println(HARDWARE_PROFILE_NAME);
 
+  if (debugAtPowerOn()) {
+    diagnosticMode = true;
+    fill_solid(leds, NUM_LEDS, CRGB::Blue);
+    showIfChanged();
+    delay(500);
+    return;
+  }
+
   seedRandomOnce();
   resetGame();
 }
 
 void loop() {
+  if (diagnosticMode) {
+    scanDiagnostic();
+    delay(CHECK_INTERVAL);
+    return;
+  }
+
   // Current time
   unsigned long currentTime = millis();
 

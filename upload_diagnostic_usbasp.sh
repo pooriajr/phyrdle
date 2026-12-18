@@ -7,8 +7,8 @@ if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
   printf '%s\n' '--no-compile uploads the last compiled diagnostic build without prompting.'
   printf 'Profiles are discovered automatically from profiles/*.h; use --list to see them.\n'
   printf 'No arguments: profile picker; Enter recalls the last successful diagnostic profile.\n'
-  printf 'Red: range changes/invalid. Yellow: near edge. Green: central 50%%.\n'
-  printf 'Dim white: empty. Blue: collecting the initial 16 averaged samples.\n'
+  printf 'Red: accepted instability or invalid. Yellow: edge or filtered noise. Green: stable.\n'
+  printf 'Dim white: empty. Blue: settling. Wait for white between tiles.\n'
   exit 0
 fi
 export PHYRDLE_UPLOAD_DIAGNOSTIC=1

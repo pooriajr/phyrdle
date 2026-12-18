@@ -1,26 +1,133 @@
-#ifndef RESISTOR_DIAGNOSTIC_H
-#define RESISTOR_DIAGNOSTIC_H
+#pragma once
 
-#include "hardware_profile.h"
 #include <stdio.h>
-#define USE_FOUR_PIN_LED_STRIP true
-#define FOUR_PIN_LED_DATA_PIN 11
-#define FOUR_PIN_LED_CLOCK_PIN 13
-#include "lighting.h"
 
-// Match the game: eight-sample moving average, Vcc reference, 5 ms scans.
-const uint8_t DIAG_PINS[] = {A0, A1, A2, A3, A6};
-const uint8_t DIAG_WINDOW = 16;
-AdcAverage diagAverages[5];
-bool diagOccupied[5] = {};
-uint16_t diagReadings[5][DIAG_WINDOW];
-uint8_t diagPosition = 0, diagCount = 0;
-unsigned long diagLastScan = 0, diagLastLed = 0, diagLastLog = 0;
-uint16_t diagLogLow[5] = {1023,1023,1023,1023,1023}, diagLogHigh[5] = {};
+// The sketch supplies the same slots, LED configuration and inter-scan delay
+// in both modes. Keep pre-debounce calibration data separate from game events.
+constexpr uint8_t DIAG_WINDOW = 16;
+
+struct SlotDiagnostic {
+  uint16_t samples[DIAG_WINDOW] = {};
+  uint8_t next = 0, count = 0;
+  uint16_t low = 1023, high = 0;
+  uint8_t changes = 0;
+  char accepted = 0;
+  bool alert = false;
+  uint32_t alertAt = 0;
+  bool seenChange = false;
+
+  void observe(const Slot &slot) {
+    const uint16_t value = slot.signalValue;
+    low = min(low, value);
+    high = max(high, value);
+    const uint32_t now = millis();
+    if (alert && uint32_t(now - alertAt) >= 1000) alert = false;
+    if (accepted != slot.letter) {
+      // Direct swaps or rapid toggles matter even if the original letter
+      // returns before the next LED refresh or serial report.
+      if ((accepted && slot.letter) || (seenChange && count < DIAG_WINDOW)) {
+        alert = true;
+        alertAt = now;
+      }
+      seenChange = true;
+      accepted = slot.letter;
+      ++changes;
+      next = count = 0;
+    }
+    samples[next] = value;
+    next = (next + 1) % DIAG_WINDOW;
+    if (count < DIAG_WINDOW) ++count;
+  }
+
+  CRGB color() const {
+    if (alert || accepted == '?') return CRGB::Red;
+    if (count < DIAG_WINDOW) return CRGB::Blue;
+    uint16_t lo = 1023, hi = 0;
+    for (uint16_t value : samples) {
+      lo = min(lo, value);
+      hi = max(hi, value);
+    }
+    // Noise rejected by the game warrants a warning, not a false change.
+    if (identify(lo) != accepted || identify(hi) != accepted) return CRGB::Yellow;
+    if (!accepted) {
+      const uint8_t white = LightFeedback::NEUTRAL_WHITE;
+      return CRGB(white, white, white);
+    }
+    return diagnosticStatus(lo, hi) == 'G' ? CRGB::Green : CRGB::Yellow;
+  }
+
+  // Calibration measures the full envelope, even if debounce masks a crossing.
+  static char diagnosticStatus(uint16_t lo, uint16_t hi) {
+    const int8_t range = letterRange(lo);
+    if (range == -2 || letterRange(hi) != range) return 'R';
+    if (range == -1) return 'E';
+    const uint16_t lower = pgm_read_word(&LETTER_ADC_RANGES[range].minimum);
+    const uint16_t upper = pgm_read_word(&LETTER_ADC_RANGES[range].maximum);
+    const uint16_t clearance = min(lo - lower, upper - hi);
+    return upper > lower && clearance * 4 >= upper - lower ? 'G' : 'Y';
+  }
+};
+
+SlotDiagnostic diagnostics[SLOT_COUNT];
+// Holding one tile still requests a single, nonblocking letter readout.
+// Blue positions encode its alphabet number (16, 8, 4, 2, 1 left to right).
+inline void showHeldLetter() {
+  static int8_t held = -1;
+  static uint32_t since = 0;
+  int8_t occupied = -1;
+  for (int i = 0; i < SLOT_COUNT; ++i) {
+    const SlotDiagnostic &d = diagnostics[i];
+    if (d.alert || d.count < DIAG_WINDOW || d.accepted == '?' ||
+        (d.accepted && occupied != -1)) {
+      held = -1;
+      return;
+    }
+    if (d.accepted) occupied = i;
+  }
+  if (held != occupied) {
+    held = occupied;
+    since = millis();
+  }
+  const uint32_t elapsed = millis() - since;
+  if (held < 0 || elapsed < 2000 || elapsed >= 3500) return;
+  const uint8_t number = diagnostics[held].accepted - 'A' + 1;
+  for (int i = 0; i < SLOT_COUNT; ++i)
+    leds[i] = (number & (16 >> i)) ? CRGB::Blue : CRGB::Black;
+}
+
+inline void scanDiagnostic() {
+  for (Slot &slot : slots) slot.readLetter();
+  for (int i = 0; i < SLOT_COUNT; ++i) {
+    diagnostics[i].observe(slots[i]);
+    leds[i] = diagnostics[i].color();
+  }
+  showHeldLetter();
+  showIfChanged();
+}
+
+// Only setup calls this. Allow a few extra scans for contact noise at boot.
+// The normal game resets the slots before its first scan.
+inline bool debugAtPowerOn() {
+  const char key[] = "DEBUG";
+  static_assert(sizeof(key) == SLOT_COUNT + 1, "Boot key must fill the board");
+  for (uint8_t scan = 0; scan < DIAG_WINDOW; ++scan) {
+    bool match = true;
+    for (int i = 0; i < SLOT_COUNT; ++i) {
+      slots[i].readLetter();
+      if (slots[i].letter != key[i]) match = false;
+    }
+    if (match) return true;
+    if (scan == 4 && !slots[0].letter && slots[0].signalValue <= EMPTY_SLOT_MAX_ADC) return false;
+    delay(CHECK_INTERVAL);
+  }
+  return false;
+}
+
+#if defined(PHYRDLE_RESISTOR_DIAGNOSTIC) && PHYRDLE_RESISTOR_DIAGNOSTIC
 char diagTx[224];
 uint8_t diagTxLength = 0, diagTxPosition = 0;
+unsigned long diagLastLog = 0;
 
-// Drain output only when UART buffer space is available, never delay ADC scans.
 void diagnosticSerialDrain() {
   const int available = Serial.availableForWrite();
   const int remaining = diagTxLength - diagTxPosition;
@@ -31,95 +138,50 @@ void diagnosticSerialDrain() {
   }
 }
 
-// -1 = empty, -2 = unrecognized; otherwise a profile range index.
-int8_t diagnosticRange(uint16_t adc) {
-  if (adc <= EMPTY_SLOT_MAX_ADC) return -1;
-  for (uint8_t i = 0; i < LETTER_ADC_RANGE_COUNT; ++i) {
-    if (adc >= pgm_read_word(&LETTER_ADC_RANGES[i].minimum) &&
-        adc <= pgm_read_word(&LETTER_ADC_RANGES[i].maximum)) return i;
-  }
-  return -2;
-}
-
-CRGB diagnosticBoundsColor(uint16_t low, uint16_t high, bool ready) {
-  const int8_t range = diagnosticRange(low);
-  if (range == -2 || diagnosticRange(high) != range) return CRGB::Red;
-  if (!ready) return CRGB::Blue;
-  if (range == -1) return CRGB(16,16,16);
-  const uint16_t minimum = pgm_read_word(&LETTER_ADC_RANGES[range].minimum);
-  const uint16_t maximum = pgm_read_word(&LETTER_ADC_RANGES[range].maximum);
-  const uint16_t clearance = min(low-minimum, maximum-high);
-  return uint32_t(clearance)*4 >= maximum-minimum && maximum>minimum
-      ? CRGB::Green : CRGB::Yellow;
-}
-
-CRGB diagnosticColor(const uint16_t *samples, uint8_t count) {
-  if (!count) return CRGB::Blue;
-  uint16_t low=1023, high=0;
-  for(uint8_t i=0;i<count;++i){low=min(low,samples[i]);high=max(high,samples[i]);}
-  return diagnosticBoundsColor(low,high,count==DIAG_WINDOW);
-}
-
-// Latest readings plus full-second extrema/status; stream without blocking.
 void diagnosticLog() {
+  char game[SLOT_COUNT + 1] = {};
   int length = 0;
-  for (uint8_t slot = 0; slot < 5; ++slot) {
-    const uint16_t raw = diagReadings[slot][(diagPosition + DIAG_WINDOW - 1) % DIAG_WINDOW];
-    const int8_t range = diagnosticRange(raw);
-    const char letter = range >= 0 ? pgm_read_byte(&LETTER_ADC_RANGES[range].letter) : (range == -1 ? '-' : '?');
-    const CRGB color=diagnosticBoundsColor(diagLogLow[slot],diagLogHigh[slot],diagCount==DIAG_WINDOW);
-    const char state=color==CRGB::Red?'R':color==CRGB::Green?'G':color==CRGB::Yellow?'Y':diagCount<DIAG_WINDOW?'B':'E';
+  for (int i = 0; i < SLOT_COUNT; ++i) {
+    SlotDiagnostic &d = diagnostics[i];
+    const uint16_t value = slots[i].signalValue;
+    const char letter = identify(value);
+    game[i] = d.accepted ? d.accepted : '-';
     length += snprintf_P(diagTx + length, sizeof(diagTx) - length,
-        PSTR("%sslot%u=%u(%c,%c,%u,%u)"), slot ? " | " : "", slot+1, raw, letter, state, diagLogLow[slot], diagLogHigh[slot]);
-    diagLogLow[slot]=1023; diagLogHigh[slot]=0;
+        PSTR("%sslot%d=%u(%c,%c,%u,%u)"), i ? " | " : "", i+1, value,
+        letter ? letter : '-', d.diagnosticStatus(d.low, d.high), d.low, d.high);
+    d.low = 1023;
+    d.high = 0;
   }
-  length += snprintf_P(diagTx + length, sizeof(diagTx) - length, PSTR(" filter=mean8"));
-  diagTxLength = min((int)sizeof(diagTx) - 2, length);
-  diagTx[diagTxLength++] = '\n';
+  length += snprintf_P(diagTx + length, sizeof(diagTx) - length,
+                       PSTR(" game=%s changes="), game);
+  for (int i = 0; i < SLOT_COUNT; ++i) {
+    length += snprintf_P(diagTx + length, sizeof(diagTx) - length,
+                         PSTR("%s%d"), i ? "," : "", diagnostics[i].changes);
+    diagnostics[i].changes = 0;
+  }
+  length += snprintf_P(diagTx + length, sizeof(diagTx) - length, PSTR(" filter=mean8\n"));
+  diagTxLength = min((int)sizeof(diagTx) - 1, length);
   diagTxPosition = 0;
 }
 
 void setup() {
+  setupLighting();
+  fill_solid(leds, NUM_LEDS, CRGB::Blue);
+  showIfChanged();
   analogReference(DEFAULT);
   Serial.begin(9600);
   Serial.print(F("Resistor diagnostic: "));
   Serial.println(HARDWARE_PROFILE_NAME);
-  setupLighting();
-  fill_solid(leds, NUM_LEDS, CRGB::Blue);
-  showIfChanged();
 }
 
 void loop() {
+  scanDiagnostic();
   diagnosticSerialDrain();
   const unsigned long now = millis();
-  if (now - diagLastScan < 5) return;
-  diagLastScan = now;
-  for (uint8_t slot = 0; slot < 5; ++slot) {
-    // Match the game: discard the first conversion after switching inputs.
-    (void)analogRead(DIAG_PINS[slot]);
-    const uint16_t raw = analogRead(DIAG_PINS[slot]);
-    const bool occupied = raw > EMPTY_SLOT_MAX_ADC;
-    const uint16_t value = diagAverages[slot].update(raw, now, EMPTY_SLOT_MAX_ADC);
-    if (occupied != diagOccupied[slot]) {
-      // Clear LED history too, so normal insertion/removal is not a collision.
-      for (uint8_t i=0; i<DIAG_WINDOW; ++i) diagReadings[slot][i]=value;
-      diagOccupied[slot]=occupied;
-    }
-    diagReadings[slot][diagPosition] = value;
-    diagLogLow[slot]=min(diagLogLow[slot],value);diagLogHigh[slot]=max(diagLogHigh[slot],value);
-
-  }
-  diagPosition = (diagPosition + 1) % DIAG_WINDOW;
-  if (diagCount < DIAG_WINDOW) ++diagCount;
-  if (now - diagLastLed >= 25) {
-    diagLastLed = now;
-    for (uint8_t slot = 0; slot < 5; ++slot)
-      leds[slot] = diagnosticColor(diagReadings[slot], diagCount);
-    showIfChanged();
-  }
   if (now - diagLastLog >= 1000 && diagTxPosition == diagTxLength) {
     diagLastLog = now;
     diagnosticLog();
   }
+  delay(CHECK_INTERVAL);
 }
 #endif

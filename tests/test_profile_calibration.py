@@ -103,6 +103,7 @@ class CalibrationTests(unittest.TestCase):
     def test_log(self):
         line = ' | '.join(f'slot{i}=400(A,G,398,402)' for i in range(1, 6))
         rows = m.parse_line(line)
+        self.assertEqual(rows, m.parse_line(line + " game=A---- changes=1,0,0,0,0 filter=mean8"))
         self.assertEqual(len(rows), 5)
         self.assertEqual(rows[0]['hi'], 402)
         with self.assertRaises(ValueError):

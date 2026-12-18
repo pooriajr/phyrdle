@@ -53,3 +53,14 @@ test-gameplay:
 	$(TEST_CXX) -std=c++17 -Wall -Wextra -pedantic -Itests/arduino_stub \
 		tests/gameplay_test.cpp src/wordset/WordSet.cpp -o "$$test_binary"; \
 	"$$test_binary"; echo "Gameplay tests passed"
+
+.PHONY: test-diagnostic
+test: test-diagnostic
+test-diagnostic:
+	@set -e; test_binary=$$(mktemp /tmp/tactle-diagnostic.XXXXXX); \
+	trap 'rm -f "$$test_binary"' EXIT; \
+	for profile in profiles/*.h; do \
+		$(TEST_CXX) -std=c++17 -Wall -Wextra -pedantic -Itests/arduino_stub \
+			-DPHYRDLE_PROFILE_FILE=$$profile tests/diagnostic_test.cpp -o "$$test_binary"; \
+		"$$test_binary"; \
+	done

@@ -4,23 +4,20 @@
 #include <Arduino.h>
 #include "hardware_profile.h"
 
-// Return zero for an empty slot, the identified letter for a valid
-// range, or "?" for an unrecognized reading between configured ranges.
-char identify(int analogReading) {
-  if (analogReading <= EMPTY_SLOT_MAX_ADC) {
-    return 0;
-  }
-
+// -1 = empty, -2 = unrecognized, otherwise the first matching profile row.
+inline int8_t letterRange(int analogReading) {
+  if (analogReading <= EMPTY_SLOT_MAX_ADC) return -1;
   for (uint8_t i = 0; i < LETTER_ADC_RANGE_COUNT; i++) {
-    uint16_t minimum = pgm_read_word(&LETTER_ADC_RANGES[i].minimum);
-    uint16_t maximum = pgm_read_word(&LETTER_ADC_RANGES[i].maximum);
-
-    if (analogReading >= minimum && analogReading <= maximum) {
-      return pgm_read_byte(&LETTER_ADC_RANGES[i].letter);
-    }
+    if (analogReading >= pgm_read_word(&LETTER_ADC_RANGES[i].minimum) &&
+        analogReading <= pgm_read_word(&LETTER_ADC_RANGES[i].maximum)) return i;
   }
-
-  return '?';
+  return -2;
 }
 
-#endif // LETTER_IDENTIFY_H 
+inline char identify(int analogReading) {
+  const int8_t range = letterRange(analogReading);
+  if (range < 0) return range == -1 ? 0 : '?';
+  return pgm_read_byte(&LETTER_ADC_RANGES[range].letter);
+}
+
+#endif // LETTER_IDENTIFY_H
